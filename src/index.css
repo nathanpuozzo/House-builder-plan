@@ -719,3 +719,30 @@ body {
   flex: none;
   min-width: 72px;
 }
+
+/* Objets dans l'éditeur */
+.object-shape {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  opacity: 0.75;
+  border: 2px solid #fff;
+  pointer-events: none;
+  min-width: 10px;
+  min-height: 10px;
+}
+
+.object-shape.selected {
+  opacity: 1;
+  border: 3px solid var(--orange);
+}
+
+.object-shape span {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+  white-space: nowrap;
+}

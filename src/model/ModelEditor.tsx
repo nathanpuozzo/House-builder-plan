@@ -7,12 +7,13 @@ import { ZoomBar } from '../ZoomBar'
 import { screenToPercent } from '../zoom'
 import { confirmDialog } from '../confirmDialog'
 import { addWall, removeWall, snapPoint, wallAt } from './geometry'
+import { addObject, objectAt, OBJECT_SPECS, removeObject, rotateObject } from './objects'
 import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
 import { saveModel } from './store'
-import { emptyModel, type Point, type PlanModel, type RoomType, type WallKind } from './types'
+import { emptyModel, type Point, type ObjectType, type PlanModel, type RoomType, type WallKind } from './types'
 
 /** Onglets de l'éditeur (étendu aux pièces et aux objets dans les tâches suivantes). */
-export type EditorTab = 'murs' | 'pieces'
+export type EditorTab = 'murs' | 'pieces' | 'objets'
 
 const WIDTH_CHOICES = [8, 10, 12, 15, 20]
 const HISTORY_LIMIT = 50
@@ -33,6 +34,8 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const [corners, setCorners] = useState<Point[]>([])
   const [naming, setNaming] = useState(false)
   const [customName, setCustomName] = useState('')
+  const [objType, setObjType] = useState<ObjectType>('canape')
+  const [selectedObj, setSelectedObj] = useState<number | undefined>(undefined)
   const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(plan.width, plan.height, handleTap)
 
   /** Applique un changement : garde l'état précédent pour « Annuler » et enregistre sur le téléphone. */
@@ -66,6 +69,17 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       return
     }
 
+    if (tab === 'objets') {
+      const existing = objectAt(pct, model.objects, plan, radius)
+      if (existing) {
+        setSelectedObj(existing.id)
+        return
+      }
+      setSelectedObj(model.nextId) // le nouvel objet prend le prochain identifiant
+      commit(addObject(model, objType, pct))
+      return
+    }
+
     if (tab === 'pieces') {
       if (naming) return // on choisit le nom : les touchers sur le plan sont ignorés
       setCorners([...corners, snapPoint(pct, model.walls, plan, radius, undefined, false)])
@@ -94,12 +108,22 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     setCorners([])
     setNaming(false)
     setCustomName('')
+    setSelectedObj(undefined)
   }
 
   function finishRoom(type: RoomType, label: string) {
     commit(addRoom(model, corners, label, type))
     setCorners([])
     setNaming(false)
+    setCustomName('')
+  }
+
+  async function deleteObject() {
+    if (selectedObj === undefined) return
+    if (await confirmDialog('Supprimer cet objet ?')) {
+      commit(removeObject(model, selectedObj))
+      setSelectedObj(undefined)
+    }
   }
 
   async function deleteRoom(id: number, name: string) {
@@ -122,6 +146,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
         <div className="chips">
           <button className={'chip' + (tab === 'murs' ? ' active' : '')} onClick={() => switchTab('murs')}>Murs</button>
           <button className={'chip' + (tab === 'pieces' ? ' active' : '')} onClick={() => switchTab('pieces')}>Pièces</button>
+          <button className={'chip' + (tab === 'objets' ? ' active' : '')} onClick={() => switchTab('objets')}>Objets</button>
         </div>
         {tab === 'murs' ? (
           <>
@@ -148,6 +173,24 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
             </button>
           ))}
         </div>
+          </>
+        ) : tab === 'objets' ? (
+          <>
+            <div className="chips widths">
+              {(Object.keys(OBJECT_SPECS) as ObjectType[]).map((t) => (
+                <button key={t} className={'chip' + (objType === t ? ' active' : '')} onClick={() => setObjType(t)}>
+                  {OBJECT_SPECS[t].label}
+                </button>
+              ))}
+            </div>
+            <div className="chips">
+              <button className="chip" disabled={selectedObj === undefined} onClick={() => selectedObj !== undefined && commit(rotateObject(model, selectedObj))}>
+                ↻ Tourner
+              </button>
+              <button className="chip" disabled={selectedObj === undefined} onClick={() => void deleteObject()}>
+                🗑 Supprimer
+              </button>
+            </div>
           </>
         ) : naming ? (
           <>
@@ -223,6 +266,26 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                 />
               ))}
             </svg>
+            {model.objects.map((o) => {
+              const spec = OBJECT_SPECS[o.type]
+              const heightMeters = (model.widthMeters * plan.height) / plan.width
+              return (
+                <div
+                  key={o.id}
+                  className={'object-shape' + (o.id === selectedObj ? ' selected' : '')}
+                  style={{
+                    left: `${o.x}%`,
+                    top: `${o.y}%`,
+                    width: `${(spec.w / model.widthMeters) * 100}%`,
+                    height: `${(spec.d / heightMeters) * 100}%`,
+                    background: spec.color,
+                    transform: `translate(-50%, -50%) rotate(${o.rotation}deg)`,
+                  }}
+                >
+                  <span style={{ transform: `rotate(${-o.rotation}deg)` }}>{spec.label}</span>
+                </div>
+              )
+            })}
             {endpoints.map((e) => (
               <div
                 key={e.key}
@@ -248,7 +311,9 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       </div>
 
       <p className="viewer-hint">
-        {tab === 'pieces'
+        {tab === 'objets'
+          ? 'Choisissez un objet, puis touchez le plan pour le placer'
+          : tab === 'pieces'
           ? naming
             ? 'Choisissez le type de pièce'
             : corners.length < 3

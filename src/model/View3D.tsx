@@ -3,8 +3,9 @@ import type { Plan } from '../db'
 import { useBackButton } from '../backButton'
 import { useBlobUrl } from '../useBlobUrl'
 import { cameraOffset, clampZoom3d, hasWebGL, metersPerPixel, panTarget, toWorld, wallBoxes } from './scene3d'
-import { itemOpacity, ROOM_PRESETS, wallTouchesRoom } from './rooms'
-import { emptyModel, type Room, type Wall } from './types'
+import { objectBoxes, OBJECT_SPECS } from './objects'
+import { itemOpacity, roomOfPoint, ROOM_PRESETS, wallTouchesRoom } from './rooms'
+import { emptyModel, type ModelObject, type Room, type Wall } from './types'
 
 const START_YAW = Math.PI / 4
 const TURN_STEP = Math.PI / 12 // 15°
@@ -114,6 +115,51 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
         roomItems.push({ material, room, color })
       }
 
+      // Objets repères : une boîte par morceau, et une étiquette de taille constante à l'écran
+      const objectGeometries: import('three').BoxGeometry[] = []
+      const objectMaterials: import('three').MeshLambertMaterial[] = []
+      const objectItems: { materials: import('three').MeshLambertMaterial[]; sprite: import('three').Sprite; obj: ModelObject }[] = []
+      const labels: { sprite: import('three').Sprite; aspect: number }[] = []
+      const labelResources: { texture: import('three').CanvasTexture; material: import('three').SpriteMaterial }[] = []
+      for (const obj of model.objects) {
+        const materials: import('three').MeshLambertMaterial[] = []
+        let top = 0
+        for (const box of objectBoxes(obj, plan, model)) {
+          const geometry = new THREE.BoxGeometry(box.sx, box.sy, box.sz)
+          const material = new THREE.MeshLambertMaterial({ color: box.color })
+          const mesh = new THREE.Mesh(geometry, material)
+          mesh.position.set(box.cx, box.cy, box.cz)
+          mesh.rotation.y = box.rotY
+          scene.add(mesh)
+          objectGeometries.push(geometry)
+          objectMaterials.push(material)
+          materials.push(material)
+          top = Math.max(top, box.sy)
+        }
+        const canvas = document.createElement('canvas')
+        canvas.width = 256
+        canvas.height = 64
+        const g = canvas.getContext('2d')!
+        g.font = 'bold 36px sans-serif'
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.lineWidth = 8
+        g.strokeStyle = '#000'
+        g.fillStyle = '#fff'
+        g.strokeText(OBJECT_SPECS[obj.type].label, 128, 32)
+        g.fillText(OBJECT_SPECS[obj.type].label, 128, 32)
+        const texture = new THREE.CanvasTexture(canvas)
+        const spriteMaterial = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false })
+        const sprite = new THREE.Sprite(spriteMaterial)
+        const w = toWorld(obj, plan, model.widthMeters)
+        sprite.position.set(w.x, top + 0.5, w.z)
+        sprite.renderOrder = 10
+        scene.add(sprite)
+        labels.push({ sprite, aspect: 4 })
+        labelResources.push({ texture, material: spriteMaterial })
+        objectItems.push({ materials, sprite, obj })
+      }
+
       function applySelection(selected: Room | undefined) {
         for (const item of wallItems) {
           const opacity = itemOpacity(selected, selected ? wallTouchesRoom(item.wall, selected, plan) : false)
@@ -121,6 +167,17 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
           item.material.transparent = opacity < 1
           item.material.depthWrite = opacity >= 1
           item.material.needsUpdate = true
+        }
+        for (const item of objectItems) {
+          const inside = selected ? roomOfPoint(item.obj, [selected]) !== undefined : false
+          const opacity = itemOpacity(selected, inside)
+          for (const m of item.materials) {
+            m.opacity = opacity
+            m.transparent = opacity < 1
+            m.depthWrite = opacity >= 1
+            m.needsUpdate = true
+          }
+          item.sprite.material.opacity = opacity
         }
         for (const item of roomItems) {
           const isSelected = item.room.id === selected?.id
@@ -153,6 +210,9 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
         camera.top = halfHeight
         camera.bottom = -halfHeight
         camera.updateProjectionMatrix()
+        // Étiquettes : taille constante à l'écran quel que soit le zoom
+        const labelHeight = halfHeight * 0.09
+        for (const l of labels) l.sprite.scale.set(labelHeight * l.aspect, labelHeight, 1)
       }
 
       function renderNow() {
@@ -248,6 +308,12 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
         wallGeometries.forEach((g) => g.dispose())
         wallMaterials.forEach((m) => m.dispose())
         roomGeometries.forEach((g) => g.dispose())
+        objectGeometries.forEach((g) => g.dispose())
+        objectMaterials.forEach((m) => m.dispose())
+        labelResources.forEach((r) => {
+          r.texture.dispose()
+          r.material.dispose()
+        })
         roomItems.forEach((i) => i.material.dispose())
         floorGeometry.dispose()
         floorMaterial.dispose()
