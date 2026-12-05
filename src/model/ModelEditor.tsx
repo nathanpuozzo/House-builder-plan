@@ -5,12 +5,14 @@ import { useBackButton } from '../backButton'
 import { useZoomPan } from '../useZoomPan'
 import { ZoomBar } from '../ZoomBar'
 import { screenToPercent } from '../zoom'
+import { confirmDialog } from '../confirmDialog'
 import { addWall, removeWall, snapPoint, wallAt } from './geometry'
+import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
 import { saveModel } from './store'
-import { emptyModel, type Point, type PlanModel, type WallKind } from './types'
+import { emptyModel, type Point, type PlanModel, type RoomType, type WallKind } from './types'
 
 /** Onglets de l'éditeur (étendu aux pièces et aux objets dans les tâches suivantes). */
-export type EditorTab = 'murs'
+export type EditorTab = 'murs' | 'pieces'
 
 const WIDTH_CHOICES = [8, 10, 12, 15, 20]
 const HISTORY_LIMIT = 50
@@ -27,6 +29,9 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const [anchor, setAnchor] = useState<Point | undefined>(undefined)
   const [erasing, setErasing] = useState(false)
   const [canUndo, setCanUndo] = useState(false)
+  const [tab, setTab] = useState<EditorTab>('murs')
+  const [corners, setCorners] = useState<Point[]>([])
+  const [naming, setNaming] = useState(false)
   const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(plan.width, plan.height, handleTap)
 
   /** Applique un changement : garde l'état précédent pour « Annuler » et enregistre sur le téléphone. */
@@ -60,6 +65,12 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       return
     }
 
+    if (tab === 'pieces') {
+      if (naming) return // on choisit le nom : les touchers sur le plan sont ignorés
+      setCorners([...corners, snapPoint(pct, model.walls, plan, radius, undefined, false)])
+      return
+    }
+
     const p = snapPoint(pct, model.walls, plan, radius, anchor, true)
     if (!anchor) {
       setAnchor(p)
@@ -75,6 +86,24 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     void saveModel(plan.id, next)
   }
 
+  function switchTab(next: EditorTab) {
+    setTab(next)
+    setAnchor(undefined)
+    setErasing(false)
+    setCorners([])
+    setNaming(false)
+  }
+
+  function finishRoom(type: RoomType, label: string) {
+    commit(addRoom(model, corners, label, type))
+    setCorners([])
+    setNaming(false)
+  }
+
+  async function deleteRoom(id: number, name: string) {
+    if (await confirmDialog(`Supprimer la pièce « ${name} » ?`)) commit(removeRoom(model, id))
+  }
+
   const endpoints = model.walls.flatMap((wall) => [
     { key: `${wall.id}a`, x: wall.x1, y: wall.y1 },
     { key: `${wall.id}b`, x: wall.x2, y: wall.y2 },
@@ -88,6 +117,12 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       </div>
 
       <div className="editor-tools">
+        <div className="chips">
+          <button className={'chip' + (tab === 'murs' ? ' active' : '')} onClick={() => switchTab('murs')}>Murs</button>
+          <button className={'chip' + (tab === 'pieces' ? ' active' : '')} onClick={() => switchTab('pieces')}>Pièces</button>
+        </div>
+        {tab === 'murs' ? (
+          <>
         <div className="chips">
           <button className={'chip' + (kind === 'mur' && !erasing ? ' active' : '')} onClick={() => { setKind('mur'); setErasing(false) }}>
             Mur
@@ -111,6 +146,37 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
             </button>
           ))}
         </div>
+          </>
+        ) : naming ? (
+          <>
+            <p className="editor-label">Quelle pièce est-ce ?</p>
+            <div className="chips">
+              {ROOM_PRESETS.map((r) => (
+                <button key={r.type} className="chip" onClick={() => finishRoom(r.type, r.label)}>{r.label}</button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="chips">
+              <button className="chip" onClick={() => setCorners(corners.slice(0, -1))} disabled={corners.length === 0}>
+                ↩ Retirer le dernier point
+              </button>
+              <button className="chip" onClick={() => setNaming(true)} disabled={corners.length < 3}>
+                ✓ Terminer la pièce
+              </button>
+            </div>
+            {model.rooms.length > 0 && (
+              <div className="chips widths">
+                {model.rooms.map((r) => (
+                  <button key={r.id} className="chip" onClick={() => void deleteRoom(r.id, r.name)}>
+                    🗑 {r.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       <div ref={box} className="viewer-area" {...handlers}>
@@ -121,6 +187,17 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           >
             <img src={url} alt={plan.name} draggable={false} />
             <svg className="wall-layer" viewBox="0 0 100 100" preserveAspectRatio="none">
+              {model.rooms.map((r) => (
+                <polygon
+                  key={r.id}
+                  className="room-shape"
+                  points={r.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                  fill={ROOM_PRESETS.find((x) => x.type === r.type)?.color ?? '#a8a29e'}
+                />
+              ))}
+              {corners.length > 1 && (
+                <polyline className="room-draft" points={corners.map((p) => `${p.x},${p.y}`).join(' ')} />
+              )}
               {model.walls.map((wall) => (
                 <line
                   key={wall.id}
@@ -139,6 +216,13 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                 style={{ left: `${e.x}%`, top: `${e.y}%`, transform: `translate(-50%, -50%) scale(${1 / view.k})` }}
               />
             ))}
+            {corners.map((c, i) => (
+              <div
+                key={i}
+                className="endpoint anchor"
+                style={{ left: `${c.x}%`, top: `${c.y}%`, transform: `translate(-50%, -50%) scale(${1 / view.k})` }}
+              />
+            ))}
             {anchor && (
               <div
                 className="endpoint anchor"
@@ -150,7 +234,13 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       </div>
 
       <p className="viewer-hint">
-        {erasing
+        {tab === 'pieces'
+          ? naming
+            ? 'Choisissez le type de pièce'
+            : corners.length < 3
+              ? 'Touchez les coins de la pièce, un par un'
+              : 'Continuez, ou touchez « Terminer la pièce »'
+          : erasing
           ? 'Touchez un mur pour le supprimer'
           : anchor
             ? 'Touchez le point suivant du mur'

@@ -3,7 +3,8 @@ import type { Plan } from '../db'
 import { useBackButton } from '../backButton'
 import { useBlobUrl } from '../useBlobUrl'
 import { cameraOffset, clampZoom3d, hasWebGL, metersPerPixel, panTarget, toWorld, wallBoxes } from './scene3d'
-import { emptyModel } from './types'
+import { itemOpacity, ROOM_PRESETS, wallTouchesRoom } from './rooms'
+import { emptyModel, type Room, type Wall } from './types'
 
 const START_YAW = Math.PI / 4
 const TURN_STEP = Math.PI / 12 // 15°
@@ -13,7 +14,11 @@ const DRAG_TURN_SPEED = 0.01 // radians par pixel glissé
 interface Controls {
   turn: (delta: number) => void
   reset: () => void
+  /** Met en valeur une pièce (les autres s'estompent) ; undefined = tout afficher. */
+  select: (room: Room | undefined) => void
 }
+
+const ACCENT = '#fbbf24'
 
 /**
  * Vue 3D isométrique de la maquette : un doigt tourne, le pincement zoome un peu, deux doigts déplacent.
@@ -27,6 +32,9 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
   const [webgl] = useState(() => hasWebGL())
   const area = useRef<HTMLDivElement>(null)
   const controls = useRef<Controls | undefined>(undefined)
+  const [selectedId, setSelectedId] = useState<number | undefined>(undefined)
+  const selectedRoom = model.rooms.find((r) => r.id === selectedId)
+  const selectedRef = useRef<Room | undefined>(undefined)
 
   useEffect(() => {
     const mount = area.current
@@ -71,7 +79,9 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
       // Murs
       const wallGeometries: import('three').BoxGeometry[] = []
       const wallMaterials: import('three').MeshLambertMaterial[] = []
-      for (const box of wallBoxes(plan, model)) {
+      const wallItems: { material: import('three').MeshLambertMaterial; wall: Wall }[] = []
+      const boxes = wallBoxes(plan, model)
+      for (const [index, box] of boxes.entries()) {
         const geometry = new THREE.BoxGeometry(box.sx, box.sy, box.sz)
         const material = new THREE.MeshLambertMaterial({ color: box.color })
         const mesh = new THREE.Mesh(geometry, material)
@@ -80,6 +90,44 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
         scene.add(mesh)
         wallGeometries.push(geometry)
         wallMaterials.push(material)
+        wallItems.push({ material, wall: model.walls[index] })
+      }
+
+      // Sols colorés des pièces, juste au-dessus du sol du plan
+      const roomGeometries: import('three').ShapeGeometry[] = []
+      const roomItems: { material: import('three').MeshBasicMaterial; room: Room; color: string }[] = []
+      for (const room of model.rooms) {
+        const shape = new THREE.Shape(
+          room.points.map((pt) => {
+            const w = toWorld(pt, plan, model.widthMeters)
+            return new THREE.Vector2(w.x, -w.z) // une fois couché sur le sol, y devient -z
+          }),
+        )
+        const geometry = new THREE.ShapeGeometry(shape)
+        const color = ROOM_PRESETS.find((r) => r.type === room.type)?.color ?? '#a8a29e'
+        const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })
+        const mesh = new THREE.Mesh(geometry, material)
+        mesh.rotation.x = -Math.PI / 2
+        mesh.position.y = 0.02
+        scene.add(mesh)
+        roomGeometries.push(geometry)
+        roomItems.push({ material, room, color })
+      }
+
+      function applySelection(selected: Room | undefined) {
+        for (const item of wallItems) {
+          const opacity = itemOpacity(selected, selected ? wallTouchesRoom(item.wall, selected, plan) : false)
+          item.material.opacity = opacity
+          item.material.transparent = opacity < 1
+          item.material.depthWrite = opacity >= 1
+          item.material.needsUpdate = true
+        }
+        for (const item of roomItems) {
+          const isSelected = item.room.id === selected?.id
+          item.material.color.set(isSelected ? ACCENT : item.color)
+          item.material.opacity = (isSelected ? 0.85 : 0.55) * itemOpacity(selected, isSelected)
+        }
+        requestRender()
       }
 
       // Caméra orthographique : la maquette entière tient à l'écran au zoom 1
@@ -138,7 +186,9 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
           target = { x: center.x, z: center.z }
           refresh()
         },
+        select: applySelection,
       }
+      applySelection(selectedRef.current)
 
       // Gestes
       const pointers = new Map<number, { x: number; y: number }>()
@@ -197,6 +247,8 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
         controls.current = undefined
         wallGeometries.forEach((g) => g.dispose())
         wallMaterials.forEach((m) => m.dispose())
+        roomGeometries.forEach((g) => g.dispose())
+        roomItems.forEach((i) => i.material.dispose())
         floorGeometry.dispose()
         floorMaterial.dispose()
         texture.dispose()
@@ -213,6 +265,11 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
     // La scène est reconstruite quand le plan, son image ou sa maquette changent
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan.id, plan.model, url, webgl, hasWalls])
+
+  useEffect(() => {
+    selectedRef.current = selectedRoom
+    controls.current?.select(selectedRoom)
+  }, [selectedRoom])
 
   return (
     <>
@@ -233,6 +290,18 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
         </div>
       ) : (
         <>
+          {model.rooms.length > 0 && (
+            <div className="editor-tools">
+              <div className="chips widths">
+                <button className={'chip' + (!selectedRoom ? ' active' : '')} onClick={() => setSelectedId(undefined)}>Toutes</button>
+                {model.rooms.map((r) => (
+                  <button key={r.id} className={'chip' + (r.id === selectedId ? ' active' : '')} onClick={() => setSelectedId(r.id)}>
+                    {r.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div ref={area} className="view3d-area" />
           <p className="viewer-hint">1 doigt : tourner · 2 doigts : déplacer · pincer : zoom</p>
           <div className="viewer-bar view3d-bar">

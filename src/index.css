@@ -693,3 +693,17 @@ body {
   padding-right: 6px;
   white-space: nowrap;
 }
+
+/* Pièces dans l'éditeur */
+.room-shape {
+  fill-opacity: 0.3;
+  stroke: none;
+}
+
+.room-draft {
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 3px;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
