@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Espace de travail local des plans d'exécution
+.superpowers/

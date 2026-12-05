@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { PlanModel } from './model/types'
 
 export interface Plan {
   id: number
@@ -6,6 +7,8 @@ export interface Plan {
   image: Blob
   width: number
   height: number
+  /** Maquette 3D (murs, pièces, objets) ; absente tant que rien n'a été tracé */
+  model?: PlanModel
   createdAt: number
 }
 
