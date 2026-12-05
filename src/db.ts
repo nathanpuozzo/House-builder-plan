@@ -17,6 +17,8 @@ export interface Task {
   y: number
   title: string
   description: string
+  /** Tâche sans étape marquée « terminée » à la main (ignoré dès qu'il y a des étapes) */
+  doneManually?: boolean
   createdAt: number
 }
 

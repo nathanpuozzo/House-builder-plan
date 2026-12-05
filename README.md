@@ -12,7 +12,9 @@ Elle s'installe comme une vraie app (PWA), marche **sans internet** et garde tou
 - Ajouter ses étapes à la main et les cocher. Le statut se calcule seul :
   **À faire** (gris) → **En cours** (orange) → **Terminé** (vert).
 - Prendre des photos liées à chaque tâche (appareil photo ou galerie).
-- Zoomer et déplacer le plan au doigt.
+- Zoomer et déplacer le plan et les photos au doigt.
+- Déplacer une épingle (bouton « 📍 Déplacer l'épingle » dans la fiche).
+- Marquer « terminée » une tâche sans étape.
 - Sauvegarder / restaurer toutes les données dans un fichier.
 
 ## Où sont mes données ?
@@ -49,7 +51,8 @@ il suffit de le toucher (l'app ne se recharge jamais toute seule, pour ne rien p
 | --- | --- |
 | `src/db.ts` | Base de données : plans, tâches, étapes, photos |
 | `src/App.tsx` | Écran d'accueil (liste des plans) et ajout d'un plan |
-| `src/PlanViewer.tsx`, `src/zoom.ts` | Plan plein écran, zoom, épingles |
+| `src/PlanViewer.tsx`, `src/zoom.ts` | Plan plein écran, épingles (créer, ouvrir, déplacer) |
+| `src/useZoomPan.ts`, `src/ZoomBar.tsx` | Zoom et déplacement au doigt, partagés par les plans et les photos |
 | `src/TaskSheet.tsx`, `src/status.ts` | Fiche d'une tâche, étapes, calcul du statut |
 | `src/PhotoSection.tsx`, `src/images.ts` | Photos et réduction d'image |
 | `src/backup.ts`, `src/BackupScreen.tsx`, `src/storage.ts` | Sauvegarde, espace de stockage |
@@ -57,5 +60,4 @@ il suffit de le toucher (l'app ne se recharge jamais toute seule, pour ne rien p
 
 ## Idées pour plus tard
 
-Guides générés par IA, aide à partir d'une photo, vidéos YouTube, vue isométrique, calques (électricité),
-zoom sur les photos, déplacement d'une épingle.
+Guides générés par IA, aide à partir d'une photo, vidéos YouTube, vue isométrique, calques (électricité).

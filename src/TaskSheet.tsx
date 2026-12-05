@@ -73,11 +73,19 @@ function StepList({
 }
 
 /** Fiche en bas de l'écran : créer ou modifier une tâche, avec ses étapes. */
-export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+export function TaskSheet({
+  draft, onClose, onMove,
+}: {
+  draft: Draft
+  onClose: () => void
+  /** Lance le déplacement de l'épingle (tâche existante seulement) */
+  onMove?: (task: Task) => void
+}) {
   useBackButton(onClose)
   const existing = draft.kind === 'edit' ? draft.task : undefined
   const [title, setTitle] = useState(existing?.title ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
+  const [manualDone, setManualDone] = useState(existing?.doneManually ?? false)
 
   // Étapes locales (nouvelle tâche) ou lues dans la base (tâche existante, enregistrées tout de suite)
   const [local, setLocal] = useState<Row[]>([])
@@ -115,7 +123,14 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
   }
 
   const rows: Row[] = existing ? stored.map((s) => ({ key: s.id, text: s.text, done: s.done })) : local
-  const status = statusOf(rows)
+  const status = statusOf(rows, manualDone)
+
+  /** Case « terminée » d'une tâche sans étape : enregistrée tout de suite pour une tâche existante. */
+  function toggleManualDone() {
+    const next = !manualDone
+    setManualDone(next)
+    if (existing) void db.tasks.update(existing.id, { doneManually: next })
+  }
 
   function toggle(key: number) {
     if (existing) {
@@ -148,6 +163,7 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
         y: draft.y,
         title: t,
         description: description.trim(),
+        doneManually: manualDone,
         createdAt: Date.now(),
       } as Task)
       await db.steps.bulkAdd(local.map((r) => ({ taskId, text: r.text, done: r.done }) as Step))
@@ -156,6 +172,14 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
       )
     }
     onClose()
+  }
+
+  /** Enregistre le titre et la description en cours de saisie, puis passe au choix du nouvel emplacement. */
+  async function move() {
+    if (draft.kind !== 'edit') return
+    const t = title.trim()
+    if (t) await db.tasks.update(draft.task.id, { title: t, description: description.trim() })
+    onMove?.({ ...draft.task, title: t || draft.task.title, description: description.trim(), doneManually: manualDone })
   }
 
   async function remove() {
@@ -186,11 +210,28 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
         onChange={(e) => setDescription(e.target.value)}
       />
       <StepList rows={rows} onToggle={toggle} onAdd={addStep} onRemove={removeStep} />
+      {rows.length === 0 && (
+        <div className={'step finish' + (manualDone ? ' done' : '')}>
+          <button
+            className="check"
+            role="checkbox"
+            aria-checked={manualDone}
+            aria-label="Tâche terminée"
+            onClick={toggleManualDone}
+          >
+            {manualDone ? '✓' : ''}
+          </button>
+          <span className="step-text">{manualDone ? 'Tâche terminée' : 'Marquer la tâche comme terminée'}</span>
+        </div>
+      )}
       <PhotoSection photos={photos} onAdd={addPhotos} onRemove={removePhoto} />
       <div className="row">
         <button className="btn" onClick={onClose}>{draft.kind === 'new' ? 'Annuler' : 'Fermer'}</button>
         <button className="btn primary" disabled={!title.trim()} onClick={save}>Enregistrer</button>
       </div>
+      {draft.kind === 'edit' && onMove && (
+        <button className="btn" onClick={move}>📍 Déplacer l'épingle</button>
+      )}
       {draft.kind === 'edit' && (
         <button className="btn danger" onClick={remove}>Supprimer cette tâche</button>
       )}

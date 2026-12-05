@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useBlobUrl } from './useBlobUrl'
 import { useBackButton } from './backButton'
 import { confirmDialog } from './confirmDialog'
+import { useZoomPan } from './useZoomPan'
+import { ZoomBar } from './ZoomBar'
 
 /** Une photo telle qu'affichée : `key` est son identifiant (base de données ou temporaire). */
 export interface PhotoRow {
@@ -22,6 +24,22 @@ function Thumb({ photo, onOpen }: { photo: PhotoRow; onOpen: () => void }) {
 function FullPhoto({ photo, onClose, onDelete }: { photo: PhotoRow; onClose: () => void; onDelete: () => void }) {
   useBackButton(onClose)
   const url = useBlobUrl(photo.image)
+
+  // Dimensions de la photo, pour que le zoom connaisse sa forme
+  const [dims, setDims] = useState<{ w: number; h: number }>()
+  useEffect(() => {
+    let alive = true
+    void createImageBitmap(photo.image).then((bmp) => {
+      if (alive) setDims({ w: bmp.width, h: bmp.height })
+      bmp.close()
+    })
+    return () => {
+      alive = false
+    }
+  }, [photo.image])
+
+  const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(dims?.w ?? 0, dims?.h ?? 0)
+
   return (
     <div className="fullscreen">
       <div className="viewer-bar">
@@ -33,9 +51,17 @@ function FullPhoto({ photo, onClose, onDelete }: { photo: PhotoRow; onClose: () 
           🗑 Supprimer
         </button>
       </div>
-      <div className="fullscreen-img">
-        <img src={url} alt="Photo du chantier" />
+      <div ref={box} className="viewer-area" {...handlers}>
+        {url && w > 0 && (
+          <div
+            className="viewer-plan"
+            style={{ width: w, height: h, transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}
+          >
+            <img src={url} alt="Photo du chantier" draggable={false} />
+          </div>
+        )}
       </div>
+      <ZoomBar zoomBy={zoomBy} recenter={recenter} />
     </div>
   )
 }

@@ -26,7 +26,7 @@ function usePlans(): PlanWithStats[] | undefined {
         db.tasks.toArray(),
         db.steps.toArray(),
       ])
-      const status = new Map(tasks.map((t) => [t.id, statusOf(steps.filter((s) => s.taskId === t.id))]))
+      const status = new Map(tasks.map((t) => [t.id, statusOf(steps.filter((s) => s.taskId === t.id), t.doneManually)]))
       return list.map((p) => {
         const mine = tasks.filter((t) => t.planId === p.id).map((t) => status.get(t.id))
         return {

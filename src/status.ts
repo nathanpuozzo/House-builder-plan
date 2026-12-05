@@ -14,9 +14,13 @@ export const STATUS_ICON: Record<Status, string> = {
 
 /**
  * Statut d'une tâche, calculé à partir de ses étapes :
- * aucune étape cochée (ou aucune étape) → À faire ; certaines cochées → En cours ; toutes cochées → Terminé.
+ * aucune étape cochée → À faire ; certaines cochées → En cours ; toutes cochées → Terminé.
+ *
+ * Une tâche SANS étape n'a rien à calculer : c'est la case « terminée » (manualDone) qui décide.
+ * Dès qu'il y a des étapes, ce sont elles qui comptent (la case est alors ignorée).
  */
-export function statusOf(steps: { done: boolean }[]): Status {
+export function statusOf(steps: { done: boolean }[], manualDone = false): Status {
+  if (steps.length === 0) return manualDone ? 'done' : 'todo'
   const doneCount = steps.filter((s) => s.done).length
   if (doneCount === 0) return 'todo'
   return doneCount === steps.length ? 'done' : 'doing'

@@ -50,8 +50,14 @@ export function percentToScreen(v: View, w: number, h: number, px: number, py: n
   return { x: v.x + (px / 100) * w * v.k, y: v.y + (py / 100) * h * v.k }
 }
 
-/** Taille des épingles (pixels écran, constante quel que soit le zoom). */
-export const PIN_SIZE = 44
+/** Taille des épingles à l'écran, en pixels (constante quel que soit le zoom). */
+export const PIN_SIZE = 38
+/** Taille du dessin de l'épingle dans la feuille de style (voir .pin dans index.css). */
+export const PIN_BASE = 44
+/** Réduction appliquée au dessin pour obtenir PIN_SIZE. */
+export const PIN_SCALE = PIN_SIZE / PIN_BASE
+/** Rayon de toucher autour d'une épingle : plus large que le dessin pour viser facilement avec un gros doigt. */
+export const HIT_RADIUS = 32
 
 /**
  * Épingle touchée ? La pointe est sur le point (sx, sy), le rond est au-dessus.
@@ -59,7 +65,7 @@ export const PIN_SIZE = 44
  */
 export function hitPin(points: { x: number; y: number }[], tx: number, ty: number): number {
   let best = -1
-  let bestDist = (PIN_SIZE * 0.75) ** 2
+  let bestDist = HIT_RADIUS ** 2
   points.forEach((p, i) => {
     const d = (tx - p.x) ** 2 + (ty - (p.y - PIN_SIZE / 2)) ** 2
     if (d <= bestDist) {

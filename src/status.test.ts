@@ -1,12 +1,39 @@
 import { describe, expect, it } from 'vitest'
 import { statusOf } from './status'
-import { clampZoom, screenToPercent, percentToScreen, zoomAt } from './zoom'
+import { clampZoom, screenToPercent, percentToScreen, zoomAt, hitPin, PIN_SIZE } from './zoom'
 
 describe('statusOf', () => {
   it('sans étape → à faire', () => expect(statusOf([])).toBe('todo'))
   it('aucune cochée → à faire', () => expect(statusOf([{ done: false }, { done: false }])).toBe('todo'))
   it('certaines cochées → en cours', () => expect(statusOf([{ done: true }, { done: false }])).toBe('doing'))
   it('toutes cochées → terminé', () => expect(statusOf([{ done: true }, { done: true }])).toBe('done'))
+})
+
+describe('statusOf : tâche sans étape terminée à la main', () => {
+  it('sans étape et non cochée → à faire', () => expect(statusOf([], false)).toBe('todo'))
+  it('sans étape et cochée → terminé', () => expect(statusOf([], true)).toBe('done'))
+  it("avec des étapes, la case à la main est ignorée", () => {
+    expect(statusOf([{ done: false }], true)).toBe('todo')
+    expect(statusOf([{ done: true }, { done: false }], true)).toBe('doing')
+  })
+})
+
+describe('épingles', () => {
+  // la pointe est en (100, 100) ; le rond est au-dessus
+  const pins = [{ x: 100, y: 100 }, { x: 300, y: 100 }]
+  const center = (p: { x: number; y: number }) => ({ x: p.x, y: p.y - PIN_SIZE / 2 })
+
+  it("toucher le rond d'une épingle la sélectionne", () => {
+    const c = center(pins[1])
+    expect(hitPin(pins, c.x, c.y)).toBe(1)
+  })
+  it('toucher un peu à côté du rond marche encore (gros doigt)', () => {
+    const c = center(pins[0])
+    expect(hitPin(pins, c.x + 20, c.y + 10)).toBe(0)
+  })
+  it('toucher loin des épingles ne sélectionne rien', () => {
+    expect(hitPin(pins, 200, 300)).toBe(-1)
+  })
 })
 
 describe('zoom et position en %', () => {
