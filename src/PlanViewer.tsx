@@ -8,6 +8,7 @@ import { confirmDialog } from './confirmDialog'
 import { TaskSheet, type Draft } from './TaskSheet'
 import { useZoomPan } from './useZoomPan'
 import { ZoomBar } from './ZoomBar'
+import { View3D } from './model/View3D'
 import { ModelEditor } from './model/ModelEditor'
 import { PIN_SCALE, hitPin, percentToScreen, screenToPercent } from './zoom'
 
@@ -51,7 +52,7 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
   const tasks = useTasks(plan.id)
   const [draft, setDraft] = useState<Draft | undefined>(undefined)
   const [moving, setMoving] = useState<Task | undefined>(undefined)
-  const [mode, setMode] = useState<'plan' | 'editor'>('plan')
+  const [mode, setMode] = useState<'plan' | 'editor' | 'view3d'>('plan')
   const { box, view, size, w, h, apply, zoomBy, recenter, handlers } = useZoomPan(plan.width, plan.height, handleTap)
 
   /** Remonte le plan pour que l'épingle reste visible au-dessus de la fiche (qui cache le bas de l'écran). */
@@ -104,6 +105,12 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
     />
   )
 
+  if (mode === 'view3d')
+    return (
+      <div className="viewer">
+        <View3D plan={plan} onClose={() => setMode('plan')} onEditModel={() => setMode('editor')} />
+      </div>
+    )
   if (mode === 'editor') return <ModelEditor plan={plan} onClose={() => setMode('plan')} />
 
   const openTaskId = draft?.kind === 'edit' ? draft.task.id : undefined
@@ -136,6 +143,7 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
       {!draft && !moving && (
         <div className="viewer-bar">
           <button className="btn" onClick={() => setMode('editor')}>🧱 Murs et pièces</button>
+          <button className="btn" onClick={() => setMode('view3d')}>🏠 Vue 3D</button>
         </div>
       )}
       {!draft && <ZoomBar zoomBy={zoomBy} recenter={recenter} />}
