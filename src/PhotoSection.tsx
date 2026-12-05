@@ -1,0 +1,101 @@
+import { useRef, useState } from 'react'
+import { useBlobUrl } from './useBlobUrl'
+
+/** Une photo telle qu'affichée : `key` est son identifiant (base de données ou temporaire). */
+export interface PhotoRow {
+  key: number
+  image: Blob
+  thumb: Blob
+}
+
+function Thumb({ photo, onOpen }: { photo: PhotoRow; onOpen: () => void }) {
+  const url = useBlobUrl(photo.thumb)
+  return (
+    <button className="thumb" onClick={onOpen} aria-label="Voir la photo">
+      <img src={url} alt="" />
+    </button>
+  )
+}
+
+function FullPhoto({ photo, onClose, onDelete }: { photo: PhotoRow; onClose: () => void; onDelete: () => void }) {
+  const url = useBlobUrl(photo.image)
+  return (
+    <div className="fullscreen">
+      <div className="viewer-bar">
+        <button className="btn" onClick={onClose}>← Retour</button>
+        <button
+          className="btn danger"
+          onClick={() => window.confirm('Supprimer cette photo ?') && onDelete()}
+        >
+          🗑 Supprimer
+        </button>
+      </div>
+      <div className="fullscreen-img">
+        <img src={url} alt="Photo du chantier" />
+      </div>
+    </div>
+  )
+}
+
+/** Photos d'une tâche : prendre une photo, en choisir dans la galerie, voir en grand, supprimer. */
+export function PhotoSection({
+  photos, onAdd, onRemove,
+}: {
+  photos: PhotoRow[]
+  onAdd: (files: File[]) => Promise<void>
+  onRemove: (key: number) => void
+}) {
+  const camera = useRef<HTMLInputElement>(null)
+  const gallery = useRef<HTMLInputElement>(null)
+  const [openKey, setOpenKey] = useState<number>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const open = photos.find((p) => p.key === openKey)
+
+  async function handle(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = [...(e.target.files ?? [])]
+    e.target.value = '' // permet de rechoisir la même photo
+    if (!files.length) return
+    setBusy(true)
+    setError('')
+    try {
+      await onAdd(files)
+    } catch {
+      setError("Cette photo n'a pas pu être enregistrée.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="photos">
+      <h3>Photos {photos.length > 0 && <span className="muted">({photos.length})</span>}</h3>
+      <div className="row">
+        <button className="btn" disabled={busy} onClick={() => camera.current?.click()}>📷 Prendre une photo</button>
+        <button className="btn" disabled={busy} onClick={() => gallery.current?.click()}>🖼 Galerie</button>
+      </div>
+      {busy && <p className="muted small">Enregistrement de la photo…</p>}
+      {error && <p className="error small">{error}</p>}
+      {photos.length > 0 && (
+        <div className="thumbs">
+          {photos.map((p) => (
+            <Thumb key={p.key} photo={p} onOpen={() => setOpenKey(p.key)} />
+          ))}
+        </div>
+      )}
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={handle} />
+      <input ref={gallery} type="file" accept="image/*" multiple hidden onChange={handle} />
+      {open && (
+        <FullPhoto
+          photo={open}
+          onClose={() => setOpenKey(undefined)}
+          onDelete={() => {
+            onRemove(open.key)
+            setOpenKey(undefined)
+          }}
+        />
+      )}
+    </section>
+  )
+}

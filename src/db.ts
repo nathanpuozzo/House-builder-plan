@@ -27,11 +27,22 @@ export interface Step {
   done: boolean
 }
 
+export interface Photo {
+  id: number
+  taskId: number
+  /** Photo réduite (1600 px max) */
+  image: Blob
+  /** Miniature (300 px max) pour la galerie */
+  thumb: Blob
+  createdAt: number
+}
+
 // Base de données stockée dans le navigateur du GSM (IndexedDB)
 export const db = new Dexie('petits-travaux') as Dexie & {
   plans: EntityTable<Plan, 'id'>
   tasks: EntityTable<Task, 'id'>
   steps: EntityTable<Step, 'id'>
+  photos: EntityTable<Photo, 'id'>
 }
 
 db.version(1).stores({
@@ -49,19 +60,28 @@ db.version(3).stores({
   steps: '++id, taskId',
 })
 
-/** Supprime une tâche et ses étapes. */
+db.version(4).stores({
+  plans: '++id, createdAt',
+  tasks: '++id, planId',
+  steps: '++id, taskId',
+  photos: '++id, taskId',
+})
+
+/** Supprime une tâche, ses étapes et ses photos. */
 export function deleteTask(taskId: number) {
-  return db.transaction('rw', db.tasks, db.steps, async () => {
+  return db.transaction('rw', db.tasks, db.steps, db.photos, async () => {
     await db.steps.where('taskId').equals(taskId).delete()
+    await db.photos.where('taskId').equals(taskId).delete()
     await db.tasks.delete(taskId)
   })
 }
 
-/** Supprime un plan, ses tâches et leurs étapes. */
+/** Supprime un plan, ses tâches, leurs étapes et leurs photos. */
 export function deletePlan(planId: number) {
-  return db.transaction('rw', db.plans, db.tasks, db.steps, async () => {
+  return db.transaction('rw', db.plans, db.tasks, db.steps, db.photos, async () => {
     const ids = await db.tasks.where('planId').equals(planId).primaryKeys()
     await db.steps.where('taskId').anyOf(ids).delete()
+    await db.photos.where('taskId').anyOf(ids).delete()
     await db.tasks.where('planId').equals(planId).delete()
     await db.plans.delete(planId)
   })

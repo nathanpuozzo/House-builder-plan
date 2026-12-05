@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { liveQuery } from 'dexie'
-import { db, deleteTask, type Step, type Task } from './db'
+import { db, deleteTask, type Photo, type Step, type Task } from './db'
+import { resizeImage } from './images'
+import { PhotoSection, type PhotoRow } from './PhotoSection'
 import { STATUS_ICON, STATUS_LABEL, statusOf } from './status'
 
 const SUGGESTIONS = ['Peinture', 'Électricité', 'Plomberie', 'Menuiserie', 'Jardin', 'Réparation']
@@ -77,11 +79,37 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
   // Étapes locales (nouvelle tâche) ou lues dans la base (tâche existante, enregistrées tout de suite)
   const [local, setLocal] = useState<Row[]>([])
   const [stored, setStored] = useState<Step[]>([])
+  const [localPhotos, setLocalPhotos] = useState<PhotoRow[]>([])
+  const [storedPhotos, setStoredPhotos] = useState<Photo[]>([])
   useEffect(() => {
     if (!existing) return
-    const sub = liveQuery(() => db.steps.where('taskId').equals(existing.id).sortBy('id')).subscribe(setStored)
-    return () => sub.unsubscribe()
+    const steps = liveQuery(() => db.steps.where('taskId').equals(existing.id).sortBy('id')).subscribe(setStored)
+    const photos = liveQuery(() => db.photos.where('taskId').equals(existing.id).sortBy('id')).subscribe(setStoredPhotos)
+    return () => {
+      steps.unsubscribe()
+      photos.unsubscribe()
+    }
   }, [existing])
+
+  const photos: PhotoRow[] = existing
+    ? storedPhotos.map((p) => ({ key: p.id, image: p.image, thumb: p.thumb }))
+    : localPhotos
+
+  async function addPhotos(files: File[]) {
+    for (const file of files) {
+      const [image, thumb] = await Promise.all([resizeImage(file, 1600, 0.8), resizeImage(file, 300, 0.7)])
+      if (existing) {
+        await db.photos.add({ taskId: existing.id, image: image.blob, thumb: thumb.blob, createdAt: Date.now() } as Photo)
+      } else {
+        setLocalPhotos((l) => [...l, { key: Date.now() + l.length, image: image.blob, thumb: thumb.blob }])
+      }
+    }
+  }
+
+  function removePhoto(key: number) {
+    if (existing) void db.photos.delete(key)
+    else setLocalPhotos((l) => l.filter((p) => p.key !== key))
+  }
 
   const rows: Row[] = existing ? stored.map((s) => ({ key: s.id, text: s.text, done: s.done })) : local
   const status = statusOf(rows)
@@ -120,6 +148,9 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
         createdAt: Date.now(),
       } as Task)
       await db.steps.bulkAdd(local.map((r) => ({ taskId, text: r.text, done: r.done }) as Step))
+      await db.photos.bulkAdd(
+        localPhotos.map((p) => ({ taskId, image: p.image, thumb: p.thumb, createdAt: Date.now() }) as Photo),
+      )
     }
     onClose()
   }
@@ -152,6 +183,7 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
         onChange={(e) => setDescription(e.target.value)}
       />
       <StepList rows={rows} onToggle={toggle} onAdd={addStep} onRemove={removeStep} />
+      <PhotoSection photos={photos} onAdd={addPhotos} onRemove={removePhoto} />
       <div className="row">
         <button className="btn" onClick={onClose}>{draft.kind === 'new' ? 'Annuler' : 'Fermer'}</button>
         <button className="btn primary" disabled={!title.trim()} onClick={save}>Enregistrer</button>
