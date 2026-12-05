@@ -104,7 +104,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           <button className="chip" onClick={() => setAnchor(undefined)} disabled={!anchor}>Terminer</button>
         </div>
         <div className="chips widths">
-          <span className="editor-label">Largeur :</span>
+          <span className="editor-label">Maison large de :</span>
           {WIDTH_CHOICES.map((m) => (
             <button key={m} className={'chip' + (model.widthMeters === m ? ' active' : '')} onClick={() => setWidth(m)}>
               {m} m
