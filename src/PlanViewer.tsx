@@ -1,16 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { liveQuery } from 'dexie'
 import { deletePlan, db, type Plan, type Task } from './db'
+import { statusOf, type Status } from './status'
 import { useBlobUrl } from './useBlobUrl'
 import { TaskSheet, type Draft } from './TaskSheet'
 import {
   centeredView, clampPan, hitPin, percentToScreen, screenToPercent, zoomAt, type View,
 } from './zoom'
 
-function useTasks(planId: number): Task[] {
-  const [tasks, setTasks] = useState<Task[]>([])
+type TaskWithStatus = Task & { status: Status }
+
+/** Tâches du plan, avec leur statut calculé à partir des étapes (mis à jour automatiquement). */
+function useTasks(planId: number): TaskWithStatus[] {
+  const [tasks, setTasks] = useState<TaskWithStatus[]>([])
   useEffect(() => {
-    const sub = liveQuery(() => db.tasks.where('planId').equals(planId).toArray()).subscribe({
+    const sub = liveQuery(async () => {
+      const list = await db.tasks.where('planId').equals(planId).toArray()
+      const steps = await db.steps.where('taskId').anyOf(list.map((t) => t.id)).toArray()
+      return list.map((t) => ({ ...t, status: statusOf(steps.filter((st) => st.taskId === t.id)) }))
+    }).subscribe({
       next: setTasks,
       error: (e) => console.error(e),
     })
@@ -182,8 +190,8 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
             style={{ width: w, height: h, transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}
           >
             <img src={url} alt={plan.name} draggable={false} />
-            {tasks.map((t) => pin(t.x, t.y, draft?.kind === 'edit' && draft.task.id === t.id ? 'active' : '', t.id))}
-            {draft?.kind === 'new' && pin(draft.x, draft.y, 'active')}
+            {tasks.map((t) => pin(t.x, t.y, t.status + (draft?.kind === 'edit' && draft.task.id === t.id ? ' active' : ''), t.id))}
+            {draft?.kind === 'new' && pin(draft.x, draft.y, 'todo active')}
           </div>
         )}
       </div>

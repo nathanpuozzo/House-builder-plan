@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import { db, type Task } from './db'
+import { useEffect, useState } from 'react'
+import { liveQuery } from 'dexie'
+import { db, deleteTask, type Step, type Task } from './db'
+import { STATUS_ICON, STATUS_LABEL, statusOf } from './status'
 
 const SUGGESTIONS = ['Peinture', 'Électricité', 'Plomberie', 'Menuiserie', 'Jardin', 'Réparation']
 
@@ -7,11 +9,101 @@ export type Draft =
   | { kind: 'new'; planId: number; x: number; y: number }
   | { kind: 'edit'; task: Task }
 
-/** Fiche en bas de l'écran : créer ou modifier une tâche. */
+/** Une étape telle qu'affichée : en mode "nouvelle tâche" elle n'est pas encore en base. */
+interface Row {
+  key: number
+  text: string
+  done: boolean
+}
+
+function StepList({
+  rows, onToggle, onAdd, onRemove,
+}: {
+  rows: Row[]
+  onToggle: (key: number) => void
+  onAdd: (text: string) => void
+  onRemove: (key: number) => void
+}) {
+  const [text, setText] = useState('')
+
+  function add() {
+    const t = text.trim()
+    if (!t) return
+    onAdd(t)
+    setText('')
+  }
+
+  return (
+    <section className="steps">
+      <h3>Étapes</h3>
+      {rows.length === 0 && (
+        <p className="muted small">Ajoutez vos étapes une par une. Cochez-les au fur et à mesure.</p>
+      )}
+      {rows.map((r) => (
+        <div key={r.key} className={'step' + (r.done ? ' done' : '')}>
+          <button
+            className="check"
+            role="checkbox"
+            aria-checked={r.done}
+            aria-label={r.text}
+            onClick={() => onToggle(r.key)}
+          >
+            {r.done ? '✓' : ''}
+          </button>
+          <span className="step-text">{r.text}</span>
+          <button className="step-x" aria-label={`Supprimer l'étape ${r.text}`} onClick={() => onRemove(r.key)}>✕</button>
+        </div>
+      ))}
+      <div className="add-step">
+        <input
+          type="text"
+          placeholder="Nouvelle étape"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && add()}
+        />
+        <button className="btn primary icon" disabled={!text.trim()} onClick={add} aria-label="Ajouter l'étape">＋</button>
+      </div>
+    </section>
+  )
+}
+
+/** Fiche en bas de l'écran : créer ou modifier une tâche, avec ses étapes. */
 export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const existing = draft.kind === 'edit' ? draft.task : undefined
   const [title, setTitle] = useState(existing?.title ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
+
+  // Étapes locales (nouvelle tâche) ou lues dans la base (tâche existante, enregistrées tout de suite)
+  const [local, setLocal] = useState<Row[]>([])
+  const [stored, setStored] = useState<Step[]>([])
+  useEffect(() => {
+    if (!existing) return
+    const sub = liveQuery(() => db.steps.where('taskId').equals(existing.id).sortBy('id')).subscribe(setStored)
+    return () => sub.unsubscribe()
+  }, [existing])
+
+  const rows: Row[] = existing ? stored.map((s) => ({ key: s.id, text: s.text, done: s.done })) : local
+  const status = statusOf(rows)
+
+  function toggle(key: number) {
+    if (existing) {
+      const s = stored.find((x) => x.id === key)
+      if (s) void db.steps.update(key, { done: !s.done })
+    } else {
+      setLocal((l) => l.map((r) => (r.key === key ? { ...r, done: !r.done } : r)))
+    }
+  }
+
+  function addStep(text: string) {
+    if (existing) void db.steps.add({ taskId: existing.id, text, done: false } as Step)
+    else setLocal((l) => [...l, { key: Date.now() + l.length, text, done: false }])
+  }
+
+  function removeStep(key: number) {
+    if (existing) void db.steps.delete(key)
+    else setLocal((l) => l.filter((r) => r.key !== key))
+  }
 
   async function save() {
     const t = title.trim()
@@ -19,7 +111,7 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
     if (draft.kind === 'edit') {
       await db.tasks.update(draft.task.id, { title: t, description: description.trim() })
     } else {
-      await db.tasks.add({
+      const taskId = await db.tasks.add({
         planId: draft.planId,
         x: draft.x,
         y: draft.y,
@@ -27,20 +119,24 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
         description: description.trim(),
         createdAt: Date.now(),
       } as Task)
+      await db.steps.bulkAdd(local.map((r) => ({ taskId, text: r.text, done: r.done }) as Step))
     }
     onClose()
   }
 
   async function remove() {
     if (draft.kind === 'edit' && window.confirm(`Supprimer la tâche « ${draft.task.title} » ?`)) {
-      await db.tasks.delete(draft.task.id)
+      await deleteTask(draft.task.id)
       onClose()
     }
   }
 
   return (
     <div className="sheet">
-      <h2>{draft.kind === 'new' ? 'Nouvelle tâche' : 'Tâche'}</h2>
+      <div className="sheet-head">
+        <h2>{draft.kind === 'new' ? 'Nouvelle tâche' : 'Tâche'}</h2>
+        <span className={'badge ' + status}>{STATUS_ICON[status]} {STATUS_LABEL[status]}</span>
+      </div>
       <div className="chips">
         {SUGGESTIONS.map((s) => (
           <button key={s} className={'chip' + (title === s ? ' active' : '')} onClick={() => setTitle(s)}>
@@ -55,8 +151,9 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
         value={description}
         onChange={(e) => setDescription(e.target.value)}
       />
+      <StepList rows={rows} onToggle={toggle} onAdd={addStep} onRemove={removeStep} />
       <div className="row">
-        <button className="btn" onClick={onClose}>Annuler</button>
+        <button className="btn" onClick={onClose}>{draft.kind === 'new' ? 'Annuler' : 'Fermer'}</button>
         <button className="btn primary" disabled={!title.trim()} onClick={save}>Enregistrer</button>
       </div>
       {draft.kind === 'edit' && (
