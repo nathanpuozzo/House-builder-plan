@@ -575,3 +575,87 @@ body {
   color: #15803d;
   font-weight: 700;
 }
+
+/* Éditeur de murs */
+.editor-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--bg);
+}
+
+.editor-tools .chips {
+  flex-wrap: wrap;
+  overflow-x: auto;
+  gap: 8px;
+  padding-bottom: 2px;
+}
+
+.editor-tools .chip {
+  flex: none;
+  min-height: 56px;
+  white-space: nowrap;
+}
+
+.editor-tools .chip:disabled {
+  opacity: 0.4;
+}
+
+.editor-label {
+  flex: none;
+  white-space: nowrap;
+  align-self: center;
+  font-weight: 600;
+}
+
+.wall-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.wall {
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+}
+
+.wall.mur {
+  stroke: #b91c1c;
+  stroke-width: 5px;
+}
+
+.wall.cloison {
+  stroke: #2563eb;
+  stroke-width: 3px;
+}
+
+.endpoint {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #292524;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.endpoint.anchor {
+  width: 22px;
+  height: 22px;
+  background: var(--orange);
+  border-color: #fff;
+}
+
+/* Choix de largeur : réglage rare, donc rangée plus basse qui défile */
+.editor-tools .chips.widths {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.editor-tools .chips.widths .chip {
+  min-height: 44px;
+}
