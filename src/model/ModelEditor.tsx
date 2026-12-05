@@ -32,6 +32,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const [tab, setTab] = useState<EditorTab>('murs')
   const [corners, setCorners] = useState<Point[]>([])
   const [naming, setNaming] = useState(false)
+  const [customName, setCustomName] = useState('')
   const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(plan.width, plan.height, handleTap)
 
   /** Applique un changement : garde l'état précédent pour « Annuler » et enregistre sur le téléphone. */
@@ -92,6 +93,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     setErasing(false)
     setCorners([])
     setNaming(false)
+    setCustomName('')
   }
 
   function finishRoom(type: RoomType, label: string) {
@@ -154,6 +156,18 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
               {ROOM_PRESETS.map((r) => (
                 <button key={r.type} className="chip" onClick={() => finishRoom(r.type, r.label)}>{r.label}</button>
               ))}
+            </div>
+            <div className="custom-name">
+              <input
+                type="text"
+                value={customName}
+                placeholder="Autre nom (buanderie, chaufferie…)"
+                maxLength={30}
+                onChange={(e) => setCustomName(e.target.value)}
+              />
+              <button className="btn primary" disabled={!customName.trim()} onClick={() => finishRoom('autre', customName.trim())}>
+                OK
+              </button>
             </div>
           </>
         ) : (

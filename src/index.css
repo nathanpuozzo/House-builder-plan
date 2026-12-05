@@ -707,3 +707,15 @@ body {
   stroke-dasharray: 6 4;
   vector-effect: non-scaling-stroke;
 }
+
+.custom-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.custom-name .btn {
+  width: auto;
+  flex: none;
+  min-width: 72px;
+}
