@@ -134,7 +134,7 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
           objectGeometries.push(geometry)
           objectMaterials.push(material)
           materials.push(material)
-          top = Math.max(top, box.sy)
+          top = Math.max(top, box.cy + box.sy / 2)
         }
         const canvas = document.createElement('canvas')
         canvas.width = 256

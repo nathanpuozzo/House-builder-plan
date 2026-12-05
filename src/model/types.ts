@@ -38,7 +38,23 @@ export interface Room {
   points: Point[]
 }
 
-export type ObjectType = 'escalier' | 'cuisine' | 'canape' | 'tv' | 'table' | 'lit' | 'baignoire' | 'douche' | 'wc'
+export type ObjectType =
+  | 'escalier'
+  | 'cuisine'
+  | 'canape'
+  | 'tv'
+  | 'table'
+  | 'lit'
+  | 'baignoire'
+  | 'douche'
+  | 'wc'
+  | 'meuble-tv'
+  | 'commode'
+  | 'table-basse'
+  | 'bureau'
+  | 'etagere'
+  | 'lampe'
+  | 'plante'
 
 export type Rotation = 0 | 90 | 180 | 270
 

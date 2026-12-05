@@ -7,7 +7,7 @@ import { ZoomBar } from '../ZoomBar'
 import { screenToPercent } from '../zoom'
 import { confirmDialog } from '../confirmDialog'
 import { addWall, removeWall, snapPoint, wallAt } from './geometry'
-import { addObject, objectAt, OBJECT_SPECS, removeObject, rotateObject } from './objects'
+import { addObject, isStackable, isSupport, objectAt, OBJECT_SPECS, removeObject, rotateObject } from './objects'
 import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
 import { saveModel } from './store'
 import { emptyModel, type Point, type ObjectType, type PlanModel, type RoomType, type WallKind } from './types'
@@ -70,7 +70,9 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     }
 
     if (tab === 'objets') {
-      const existing = objectAt(pct, model.objects, plan, radius)
+      // En plaçant un petit objet (TV, lampe…), un toucher sur un meuble y pose l'objet au lieu de choisir le meuble
+      const touchable = isStackable(objType) ? model.objects.filter((o) => !isSupport(o.type)) : model.objects
+      const existing = objectAt(pct, touchable, plan, radius)
       if (existing) {
         setSelectedObj(existing.id)
         return
@@ -191,6 +193,9 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                 🗑 Supprimer
               </button>
             </div>
+            {isStackable(objType) && (
+              <p className="editor-hint">Touchez un meuble pour y poser l’objet.</p>
+            )}
           </>
         ) : naming ? (
           <>

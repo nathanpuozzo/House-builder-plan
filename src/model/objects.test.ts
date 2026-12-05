@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { addObject, objectAt, objectBoxes, OBJECT_SPECS, removeObject, rotateObject } from './objects'
+import {
+  addObject,
+  elevationOf,
+  isStackable,
+  isSupport,
+  objectAt,
+  objectBoxes,
+  OBJECT_SPECS,
+  removeObject,
+  rotateObject,
+} from './objects'
 import { emptyModel, type ModelObject } from './types'
 
 const plan = { width: 1000, height: 500 }
@@ -47,6 +57,74 @@ describe('objectBoxes', () => {
     // à 90°, la profondeur locale (z) devient l'axe x du monde : les marches s'étalent en x, pas en z
     expect(Math.abs(boxes[9].cx - boxes[0].cx)).toBeGreaterThan(1)
     expect(boxes[9].cz).toBeCloseTo(boxes[0].cz)
+  })
+})
+
+describe('empilement', () => {
+  const at = (id: number, type: ModelObject['type'], x: number, y: number, rotation: ModelObject['rotation'] = 0): ModelObject => ({
+    id,
+    type,
+    x,
+    y,
+    rotation,
+  })
+  const withObjects = (objects: ModelObject[]) => ({ ...model, objects })
+
+  it('une TV au centre d’une commode est posée à la hauteur de la commode', () => {
+    const m = withObjects([at(1, 'commode', 50, 50), at(2, 'tv', 50, 50)])
+    expect(elevationOf(m.objects[1], plan, m)).toBeCloseTo(OBJECT_SPECS.commode.h)
+  })
+
+  it('la boîte de la TV est soulevée de cette hauteur', () => {
+    const m = withObjects([at(1, 'commode', 50, 50), at(2, 'tv', 50, 50)])
+    const [box] = objectBoxes(m.objects[1], plan, m)
+    expect(box.cy).toBeCloseTo(OBJECT_SPECS.commode.h + OBJECT_SPECS.tv.h / 2)
+  })
+
+  it('une TV hors de la commode reste au sol', () => {
+    // la commode fait 1,0 m de large : 0,8 m du centre (8 % de 10 m) est en dehors
+    const m = withObjects([at(1, 'commode', 50, 50), at(2, 'tv', 58, 50)])
+    expect(elevationOf(m.objects[1], plan, m)).toBe(0)
+  })
+
+  it('la rotation du meuble tourne aussi la zone où l’on peut poser', () => {
+    // commode tournée de 90° : large (1,0 m) le long de z, profonde (0,5 m) le long de x
+    // 8 % en y = 0,4 m le long de la grande longueur (demi-longueur 0,5 m) : dessus
+    const along = withObjects([at(1, 'commode', 50, 50, 90), at(2, 'tv', 50, 58)])
+    expect(elevationOf(along.objects[1], plan, along)).toBeCloseTo(OBJECT_SPECS.commode.h)
+    // 20 % en y = 1,0 m : dehors
+    const far = withObjects([at(1, 'commode', 50, 50, 90), at(2, 'tv', 50, 70)])
+    expect(elevationOf(far.objects[1], plan, far)).toBe(0)
+    // 3 % en x = 0,3 m en travers (demi-profondeur 0,25 m) : dehors
+    const side = withObjects([at(1, 'commode', 50, 50, 90), at(2, 'tv', 53, 50)])
+    expect(elevationOf(side.objects[1], plan, side)).toBe(0)
+  })
+
+  it('un objet non empilable (lit) reste au sol, même sur un meuble', () => {
+    const m = withObjects([at(1, 'commode', 50, 50), at(2, 'lit', 50, 50)])
+    expect(elevationOf(m.objects[1], plan, m)).toBe(0)
+  })
+
+  it('un meuble n’est pas empilé sur un autre meuble', () => {
+    const m = withObjects([at(1, 'table', 50, 50), at(2, 'commode', 50, 50)])
+    expect(elevationOf(m.objects[1], plan, m)).toBe(0)
+  })
+
+  it('sur deux meubles qui se chevauchent, on prend le plus haut', () => {
+    const m = withObjects([at(1, 'table-basse', 50, 50), at(2, 'commode', 50, 50), at(3, 'lampe', 50, 50)])
+    expect(elevationOf(m.objects[2], plan, m)).toBeCloseTo(OBJECT_SPECS.commode.h)
+  })
+
+  it('un objet ne se pose pas sur lui-même', () => {
+    const m = withObjects([at(1, 'lampe', 50, 50)])
+    expect(elevationOf(m.objects[0], plan, m)).toBe(0)
+  })
+
+  it('isSupport / isStackable', () => {
+    expect(isSupport('commode')).toBe(true)
+    expect(isSupport('tv')).toBe(false)
+    expect(isStackable('tv')).toBe(true)
+    expect(isStackable('lit')).toBe(false)
   })
 })
 
