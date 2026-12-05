@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
-import { liveQuery } from 'dexie'
+import { useState } from 'react'
 import { deletePlan, db, type Plan, type Task } from './db'
-import { statusOf, type Status } from './status'
+import { useTasks } from './useTasks'
 import { useBlobUrl } from './useBlobUrl'
 import { useBackButton } from './backButton'
 import { confirmDialog } from './confirmDialog'
@@ -11,28 +10,6 @@ import { ZoomBar } from './ZoomBar'
 import { View3D } from './model/View3D'
 import { ModelEditor } from './model/ModelEditor'
 import { PIN_SCALE, hitPin, percentToScreen, screenToPercent } from './zoom'
-
-type TaskWithStatus = Task & { status: Status }
-
-/** Tâches du plan, avec leur statut (étapes ou case « terminée »), mis à jour automatiquement. */
-function useTasks(planId: number): TaskWithStatus[] {
-  const [tasks, setTasks] = useState<TaskWithStatus[]>([])
-  useEffect(() => {
-    const sub = liveQuery(async () => {
-      const list = await db.tasks.where('planId').equals(planId).toArray()
-      const steps = await db.steps.where('taskId').anyOf(list.map((t) => t.id)).toArray()
-      return list.map((t) => ({
-        ...t,
-        status: statusOf(steps.filter((st) => st.taskId === t.id), t.doneManually),
-      }))
-    }).subscribe({
-      next: setTasks,
-      error: (e) => console.error(e),
-    })
-    return () => sub.unsubscribe()
-  }, [planId])
-  return tasks
-}
 
 /** Bandeau « Touchez le nouvel emplacement » pendant le déplacement d'une épingle. */
 function MoveBar({ title, onCancel }: { title: string; onCancel: () => void }) {
@@ -108,7 +85,25 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
   if (mode === 'view3d')
     return (
       <div className="viewer">
-        <View3D plan={plan} onClose={() => setMode('plan')} onEditModel={() => setMode('editor')} />
+        <View3D
+          plan={plan}
+          tasks={tasks}
+          onOpenTask={(task) => setDraft({ kind: 'edit', task })}
+          onClose={() => setMode('plan')}
+          onEditModel={() => setMode('editor')}
+        />
+        {draft?.kind === 'edit' && (
+          <TaskSheet
+            key={draft.task.id}
+            draft={draft}
+            onClose={() => setDraft(undefined)}
+            onMove={(task) => {
+              setDraft(undefined)
+              setMoving(task)
+              setMode('plan') // le déplacement se fait sur le plan
+            }}
+          />
+        )}
       </div>
     )
   if (mode === 'editor') return <ModelEditor plan={plan} onClose={() => setMode('plan')} />

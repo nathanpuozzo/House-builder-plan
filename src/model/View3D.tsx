@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Plan } from '../db'
+import type { Plan, Task } from '../db'
+import { STATUS_COLOR } from '../status'
+import type { TaskWithStatus } from '../useTasks'
 import { useBackButton } from '../backButton'
 import { useBlobUrl } from '../useBlobUrl'
-import { cameraOffset, clampZoom3d, hasWebGL, metersPerPixel, panTarget, toWorld, wallBoxes } from './scene3d'
+import { cameraOffset, clampZoom3d, hasWebGL, metersPerPixel, nearestPoint, panTarget, pinPosition, toWorld, wallBoxes } from './scene3d'
 import { objectBoxes, OBJECT_SPECS } from './objects'
 import { itemOpacity, roomOfPoint, ROOM_PRESETS, wallTouchesRoom } from './rooms'
 import { emptyModel, type ModelObject, type Room, type Wall } from './types'
@@ -17,16 +19,41 @@ interface Controls {
   reset: () => void
   /** Met en valeur une pièce (les autres s'estompent) ; undefined = tout afficher. */
   select: (room: Room | undefined) => void
+  /** Remplace les épingles de tâches affichées. */
+  setPins: (tasks: TaskWithStatus[]) => void
 }
 
 const ACCENT = '#fbbf24'
+const TAP_SLOP_PX = 8
+const PIN_TAP_RADIUS_PX = 32
 
 /**
  * Vue 3D isométrique de la maquette : un doigt tourne, le pincement zoome un peu, deux doigts déplacent.
  * Rend sa barre du haut et occupe toute la hauteur restante ; à placer dans un `.viewer`.
  */
-export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: () => void; onEditModel: () => void }) {
+export function View3D({
+  plan,
+  tasks,
+  onOpenTask,
+  onClose,
+  onEditModel,
+}: {
+  plan: Plan
+  tasks: TaskWithStatus[]
+  onOpenTask: (task: Task) => void
+  onClose: () => void
+  onEditModel: () => void
+}) {
   useBackButton(onClose)
+  const tasksRef = useRef(tasks)
+  const openTaskRef = useRef(onOpenTask)
+  useEffect(() => {
+    openTaskRef.current = onOpenTask
+  })
+  useEffect(() => {
+    tasksRef.current = tasks
+    controls.current?.setPins(tasks)
+  }, [tasks])
   const url = useBlobUrl(plan.image)
   const model = plan.model ?? emptyModel()
   const hasWalls = model.walls.length > 0
@@ -160,6 +187,47 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
         objectItems.push({ materials, sprite, obj })
       }
 
+      // Épingles de tâches : une bille colorée au-dessus des murs + un trait jusqu'au sol
+      const pinSphere = new THREE.SphereGeometry(1, 16, 12)
+      let pinItems: {
+        task: Task
+        sphere: import('three').Mesh
+        line: import('three').Line
+        lineGeometry: import('three').BufferGeometry
+        materials: import('three').Material[]
+      }[] = []
+      function clearPins() {
+        for (const item of pinItems) {
+          scene.remove(item.sphere)
+          scene.remove(item.line)
+          item.lineGeometry.dispose()
+          item.materials.forEach((m) => m.dispose())
+        }
+        pinItems = []
+      }
+      function setPins(list: TaskWithStatus[]) {
+        clearPins()
+        for (const task of list) {
+          const pos = pinPosition(task, plan, model)
+          const color = STATUS_COLOR[task.status]
+          const sphereMaterial = new THREE.MeshBasicMaterial({ color })
+          const sphere = new THREE.Mesh(pinSphere, sphereMaterial)
+          sphere.position.set(pos.x, pos.y, pos.z)
+          sphere.renderOrder = 5
+          const lineGeometry = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(pos.x, 0, pos.z),
+            new THREE.Vector3(pos.x, pos.y, pos.z),
+          ])
+          const lineMaterial = new THREE.LineBasicMaterial({ color })
+          const line = new THREE.Line(lineGeometry, lineMaterial)
+          scene.add(sphere)
+          scene.add(line)
+          pinItems.push({ task, sphere, line, lineGeometry, materials: [sphereMaterial, lineMaterial] })
+        }
+        updateProjection()
+        requestRender()
+      }
+
       function applySelection(selected: Room | undefined) {
         for (const item of wallItems) {
           const opacity = itemOpacity(selected, selected ? wallTouchesRoom(item.wall, selected, plan) : false)
@@ -213,6 +281,7 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
         // Étiquettes : taille constante à l'écran quel que soit le zoom
         const labelHeight = halfHeight * 0.09
         for (const l of labels) l.sprite.scale.set(labelHeight * l.aspect, labelHeight, 1)
+        for (const item of pinItems) item.sphere.scale.setScalar(halfHeight * 0.03) // bille de taille constante à l'écran
       }
 
       function renderNow() {
@@ -247,8 +316,10 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
           refresh()
         },
         select: applySelection,
+        setPins,
       }
       applySelection(selectedRef.current)
+      setPins(tasksRef.current)
 
       // Gestes
       const pointers = new Map<number, { x: number; y: number }>()
@@ -256,14 +327,19 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
         const r = mount.getBoundingClientRect()
         return { x: e.clientX - r.left, y: e.clientY - r.top }
       }
+      // Un toucher sans glissement, d'un seul doigt, peut viser une épingle
+      let tap: { id: number; x: number; y: number; moved: boolean } | undefined
       const onDown = (e: PointerEvent) => {
         mount.setPointerCapture(e.pointerId)
-        pointers.set(e.pointerId, local(e))
+        const p = local(e)
+        tap = pointers.size === 0 ? { id: e.pointerId, x: p.x, y: p.y, moved: false } : undefined
+        pointers.set(e.pointerId, p)
       }
       const onMove = (e: PointerEvent) => {
         const prev = pointers.get(e.pointerId)
         if (!prev) return
         const cur = local(e)
+        if (tap && Math.hypot(cur.x - tap.x, cur.y - tap.y) > TAP_SLOP_PX) tap.moved = true
         if (pointers.size === 1) {
           yaw -= (cur.x - prev.x) * DRAG_TURN_SPEED // le contenu suit le doigt
           requestRender()
@@ -281,6 +357,18 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
       }
       const onUp = (e: PointerEvent) => {
         pointers.delete(e.pointerId)
+        const t = tap
+        tap = undefined
+        if (!t || t.moved || t.id !== e.pointerId || e.type === 'pointercancel') return
+        camera.updateMatrixWorld()
+        const cw = mount.clientWidth
+        const ch = mount.clientHeight
+        const screen = pinItems.map((item) => {
+          const v = item.sphere.position.clone().project(camera)
+          return { x: ((v.x + 1) / 2) * cw, y: ((1 - v.y) / 2) * ch }
+        })
+        const hit = nearestPoint(screen, t.x, t.y, PIN_TAP_RADIUS_PX)
+        if (hit >= 0) openTaskRef.current(pinItems[hit].task)
       }
       const onWheel = (e: WheelEvent) => {
         e.preventDefault()
@@ -310,6 +398,8 @@ export function View3D({ plan, onClose, onEditModel }: { plan: Plan; onClose: ()
         roomGeometries.forEach((g) => g.dispose())
         objectGeometries.forEach((g) => g.dispose())
         objectMaterials.forEach((m) => m.dispose())
+        clearPins()
+        pinSphere.dispose()
         labelResources.forEach((r) => {
           r.texture.dispose()
           r.material.dispose()

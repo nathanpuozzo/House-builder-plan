@@ -12,6 +12,12 @@ export const STATUS_ICON: Record<Status, string> = {
   done: '✓',
 }
 
+export const STATUS_COLOR: Record<Status, string> = {
+  todo: '#78716c',
+  doing: '#d97706',
+  done: '#15803d',
+}
+
 /**
  * Statut d'une tâche, calculé à partir de ses étapes :
  * aucune étape cochée → À faire ; certaines cochées → En cours ; toutes cochées → Terminé.

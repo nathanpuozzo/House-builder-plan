@@ -5,7 +5,9 @@ import {
   hasWebGL,
   ISO_ELEVATION,
   metersPerPixel,
+  nearestPoint,
   panTarget,
+  pinPosition,
   toWorld,
   wallBox,
   wallBoxes,
@@ -111,5 +113,28 @@ describe('hasWebGL', () => {
         throw new Error('pas de canvas')
       }),
     ).toBe(false)
+  })
+})
+
+describe('pinPosition', () => {
+  it('place l’épingle au-dessus des murs, au même endroit que sur le plan', () => {
+    const model = { ...emptyModel(), widthMeters: 10 }
+    const p = pinPosition({ x: 50, y: 50 }, { width: 1000, height: 500 }, model)
+    expect(p.x).toBeCloseTo(5)
+    expect(p.y).toBeCloseTo(2.8)
+    expect(p.z).toBeCloseTo(2.5)
+  })
+})
+
+describe('nearestPoint', () => {
+  const pts = [
+    { x: 100, y: 100 },
+    { x: 300, y: 100 },
+  ]
+  it('trouve le point le plus proche dans le rayon', () => {
+    expect(nearestPoint(pts, 110, 105, 32)).toBe(0)
+  })
+  it('renvoie -1 quand rien n’est dans le rayon', () => {
+    expect(nearestPoint(pts, 200, 300, 32)).toBe(-1)
   })
 })

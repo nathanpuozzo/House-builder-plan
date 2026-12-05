@@ -58,6 +58,23 @@ il suffit de le toucher (l'app ne se recharge jamais toute seule, pour ne rien p
 | `src/backup.ts`, `src/BackupScreen.tsx`, `src/storage.ts` | Sauvegarde, espace de stockage |
 | `src/backButton.ts`, `src/confirm.tsx` | Bouton retour du téléphone, confirmations |
 
+## Vue 3D (version 2)
+
+Depuis un plan, deux boutons en bas :
+
+- **🧱 Murs et pièces** : on trace à la main les murs et cloisons (aimantation sur les extrémités et sur les angles droits), puis les pièces (on touche les coins, on choisit ou on écrit le nom), puis les objets repères (escalier, cuisine, canapé, TV, lit, meubles…). Les petits objets (TV, lampe, plante) se posent sur un meuble. Tout est enregistré sur le téléphone avec le plan.
+- **🏠 Vue 3D** : la maison en vue isométrique. 1 doigt : tourner · 2 doigts : déplacer · pincer : zoom. Toucher un nom de pièce met cette pièce en valeur (les autres s'estompent). Les épingles de tâches apparaissent au-dessus des murs, avec leur couleur de statut ; toucher une épingle ouvre sa fiche.
+
+Les positions sont gardées en pourcentage de l'image du plan, comme les tâches : de futurs calques (électricité…) pourront s'y superposer. La 3D (three.js) ne se charge qu'à l'ouverture de la vue.
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/model/types.ts`, `geometry.ts`, `store.ts` | Modèle (murs, pièces, objets), calculs de tracé, enregistrement |
+| `src/model/ModelEditor.tsx` | Éditeur 2D : murs, pièces, objets |
+| `src/model/rooms.ts`, `objects.ts` | Pièces et surbrillance ; objets, dimensions, empilement |
+| `src/model/scene3d.ts`, `View3D.tsx` | Calculs de la scène 3D, affichage et gestes |
+| `src/useTasks.ts` | Tâches d'un plan avec leur statut (plan 2D et 3D) |
+
 ## Idées pour plus tard
 
 Guides générés par IA, aide à partir d'une photo, vidéos YouTube, vue isométrique, calques (électricité).

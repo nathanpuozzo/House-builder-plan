@@ -99,3 +99,27 @@ export function hasWebGL(
     return false
   }
 }
+
+/** Position 3D d'une épingle de tâche : au même endroit que sur le plan, un peu au-dessus des murs. */
+export function pinPosition(
+  task: { x: number; y: number },
+  plan: PlanSize,
+  model: PlanModel,
+): { x: number; y: number; z: number } {
+  const w = toWorld(task, plan, model.widthMeters)
+  return { x: w.x, y: model.wallHeightMeters + 0.3, z: w.z }
+}
+
+/** Index du point le plus proche de (tx, ty) à moins de `radiusPx`, sinon -1. */
+export function nearestPoint(points: Point[], tx: number, ty: number, radiusPx: number): number {
+  let best = -1
+  let bestDistance = radiusPx
+  points.forEach((p, i) => {
+    const d = Math.hypot(p.x - tx, p.y - ty)
+    if (d <= bestDistance) {
+      best = i
+      bestDistance = d
+    }
+  })
+  return best
+}
