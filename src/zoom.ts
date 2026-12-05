@@ -37,3 +37,35 @@ export function clampPan(v: View, w: number, h: number, cw: number, ch: number, 
 export function centeredView(w: number, h: number, cw: number, ch: number): View {
   return { k: 1, x: (cw - w) / 2, y: (ch - h) / 2 }
 }
+
+/** Point touché à l'écran → position en % du plan (null si en dehors du plan). */
+export function screenToPercent(v: View, w: number, h: number, sx: number, sy: number): { x: number; y: number } | null {
+  const x = ((sx - v.x) / (w * v.k)) * 100
+  const y = ((sy - v.y) / (h * v.k)) * 100
+  return x < 0 || x > 100 || y < 0 || y > 100 ? null : { x, y }
+}
+
+/** Position en % du plan → point à l'écran. */
+export function percentToScreen(v: View, w: number, h: number, px: number, py: number): { x: number; y: number } {
+  return { x: v.x + (px / 100) * w * v.k, y: v.y + (py / 100) * h * v.k }
+}
+
+/** Taille des épingles (pixels écran, constante quel que soit le zoom). */
+export const PIN_SIZE = 44
+
+/**
+ * Épingle touchée ? La pointe est sur le point (sx, sy), le rond est au-dessus.
+ * Retourne l'index de l'épingle la plus proche, ou -1.
+ */
+export function hitPin(points: { x: number; y: number }[], tx: number, ty: number): number {
+  let best = -1
+  let bestDist = (PIN_SIZE * 0.75) ** 2
+  points.forEach((p, i) => {
+    const d = (tx - p.x) ** 2 + (ty - (p.y - PIN_SIZE / 2)) ** 2
+    if (d <= bestDist) {
+      best = i
+      bestDist = d
+    }
+  })
+  return best
+}
