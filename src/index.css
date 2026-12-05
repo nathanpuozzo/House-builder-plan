@@ -468,3 +468,26 @@ h3 {
   max-height: 100%;
   object-fit: contain;
 }
+
+.ok {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.banner {
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 14px;
+  background: #1d4ed8;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.banner.warn {
+  background: var(--danger);
+}

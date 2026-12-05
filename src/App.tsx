@@ -4,6 +4,9 @@ import { db, type Plan } from './db'
 import { resizeImage } from './images'
 import { PlanViewer } from './PlanViewer'
 import { useBlobUrl } from './useBlobUrl'
+import { registerSW } from 'virtual:pwa-register'
+import { BackupScreen } from './BackupScreen'
+import { getStorageInfo, isSpaceLow, requestPersistence } from './storage'
 
 const SUGGESTIONS = ['Rez-de-chaussée', 'Étage', 'Sous-sol', 'Jardin']
 const PLAN_MAX_SIDE = 2000
@@ -81,22 +84,54 @@ function NewPlan({ file, onDone }: { file: File; onDone: () => void }) {
   )
 }
 
+/**
+ * Bandeaux en haut de l'écran d'accueil :
+ * - nouvelle version de l'app disponible (on ne recharge jamais sans demander, pour ne rien perdre en cours de saisie)
+ * - espace de stockage presque plein
+ */
+function useAppNotices() {
+  const [updateReady, setUpdateReady] = useState(false)
+  const [spaceLow, setSpaceLow] = useState(false)
+  const applyUpdate = useRef<(reload?: boolean) => Promise<void>>(undefined)
+
+  useEffect(() => {
+    applyUpdate.current = registerSW({ onNeedRefresh: () => setUpdateReady(true) })
+    void requestPersistence().then(() => getStorageInfo()).then((i) => i && setSpaceLow(isSpaceLow(i)))
+  }, [])
+
+  return { updateReady, spaceLow, update: () => void applyUpdate.current?.(true) }
+}
+
 export default function App() {
   const plans = usePlans()
   const fileInput = useRef<HTMLInputElement>(null)
   const [newFile, setNewFile] = useState<File>()
   const [openId, setOpenId] = useState<number>()
+  const [showBackup, setShowBackup] = useState(false)
+  const { updateReady, spaceLow, update } = useAppNotices()
 
   const openPlan = plans?.find((p) => p.id === openId)
 
   let content
-  if (newFile) {
+  if (showBackup) {
+    content = <BackupScreen onBack={() => setShowBackup(false)} />
+  } else if (newFile) {
     content = <NewPlan file={newFile} onDone={() => setNewFile(undefined)} />
   } else if (openPlan) {
     return <PlanViewer plan={openPlan} onBack={() => setOpenId(undefined)} />
   } else {
     content = (
       <>
+        {updateReady && (
+          <button className="banner" onClick={update}>
+            🔄 Nouvelle version disponible : toucher pour mettre à jour
+          </button>
+        )}
+        {spaceLow && (
+          <button className="banner warn" onClick={() => setShowBackup(true)}>
+            ⚠️ Il reste peu de place sur le téléphone. Toucher pour voir.
+          </button>
+        )}
         <h1>Mes plans</h1>
         {plans === undefined ? null : plans.length === 0 ? (
           <p className="muted">Aucun plan pour l'instant. Ajoutez la photo d'un plan pour commencer.</p>
@@ -106,6 +141,7 @@ export default function App() {
         <button className="btn primary" onClick={() => fileInput.current?.click()}>
           ＋ Ajouter un plan
         </button>
+        <button className="btn" onClick={() => setShowBackup(true)}>💾 Sauvegarde</button>
       </>
     )
   }

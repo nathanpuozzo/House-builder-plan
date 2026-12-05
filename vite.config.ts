@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt', // la mise à jour attend l'accord de l'utilisateur
       includeAssets: ['favicon.svg'],
       manifest: {
         name: 'Petits travaux',
