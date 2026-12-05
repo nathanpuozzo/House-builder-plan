@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { liveQuery } from 'dexie'
 import { db, type Plan } from './db'
 import { resizeImage } from './images'
+import { PlanViewer } from './PlanViewer'
+import { useBlobUrl } from './useBlobUrl'
 
 const SUGGESTIONS = ['Rez-de-chaussée', 'Étage', 'Sous-sol', 'Jardin']
 const PLAN_MAX_SIDE = 2000
@@ -17,13 +19,6 @@ function usePlans(): Plan[] | undefined {
     return () => sub.unsubscribe()
   }, [])
   return plans
-}
-
-/** Adresse temporaire d'une image stockée, libérée quand on n'en a plus besoin. */
-function useBlobUrl(blob: Blob | undefined): string | undefined {
-  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : undefined), [blob])
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
-  return url
 }
 
 function PlanCard({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
@@ -86,25 +81,6 @@ function NewPlan({ file, onDone }: { file: File; onDone: () => void }) {
   )
 }
 
-/** Affichage simple du plan (le zoom viendra à l'étape 3). */
-function PlanView({ plan, onBack }: { plan: Plan; onBack: () => void }) {
-  const url = useBlobUrl(plan.image)
-  async function remove() {
-    if (window.confirm(`Supprimer le plan « ${plan.name} » ?`)) {
-      await db.plans.delete(plan.id)
-      onBack()
-    }
-  }
-  return (
-    <>
-      <button className="btn" onClick={onBack}>← Retour</button>
-      <h2>{plan.name}</h2>
-      <img className="fullimg" src={url} alt={plan.name} />
-      <button className="btn danger" onClick={remove}>Supprimer ce plan</button>
-    </>
-  )
-}
-
 export default function App() {
   const plans = usePlans()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -117,7 +93,7 @@ export default function App() {
   if (newFile) {
     content = <NewPlan file={newFile} onDone={() => setNewFile(undefined)} />
   } else if (openPlan) {
-    content = <PlanView plan={openPlan} onBack={() => setOpenId(undefined)} />
+    return <PlanViewer plan={openPlan} onBack={() => setOpenId(undefined)} />
   } else {
     content = (
       <>
