@@ -3,6 +3,8 @@ import { liveQuery } from 'dexie'
 import { deletePlan, db, type Plan, type Task } from './db'
 import { statusOf, type Status } from './status'
 import { useBlobUrl } from './useBlobUrl'
+import { useBackButton } from './backButton'
+import { confirmDialog } from './confirmDialog'
 import { TaskSheet, type Draft } from './TaskSheet'
 import {
   centeredView, clampPan, hitPin, percentToScreen, screenToPercent, zoomAt, type View,
@@ -38,6 +40,7 @@ interface Tap {
 
 /** Plan en plein écran : pincer pour zoomer, glisser pour déplacer, toucher pour créer une tâche. */
 export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void }) {
+  useBackButton(onBack)
   const url = useBlobUrl(plan.image)
   const tasks = useTasks(plan.id)
   const box = useRef<HTMLDivElement>(null)
@@ -153,7 +156,7 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
   }
 
   async function remove() {
-    if (window.confirm(`Supprimer le plan « ${plan.name} » et ses tâches ?`)) {
+    if (await confirmDialog(`Supprimer le plan « ${plan.name} » avec toutes ses tâches et photos ?\n\nCette action est définitive.`)) {
       await deletePlan(plan.id)
       onBack()
     }

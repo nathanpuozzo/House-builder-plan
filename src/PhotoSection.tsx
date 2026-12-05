@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { useBlobUrl } from './useBlobUrl'
+import { useBackButton } from './backButton'
+import { confirmDialog } from './confirmDialog'
 
 /** Une photo telle qu'affichée : `key` est son identifiant (base de données ou temporaire). */
 export interface PhotoRow {
@@ -18,6 +20,7 @@ function Thumb({ photo, onOpen }: { photo: PhotoRow; onOpen: () => void }) {
 }
 
 function FullPhoto({ photo, onClose, onDelete }: { photo: PhotoRow; onClose: () => void; onDelete: () => void }) {
+  useBackButton(onClose)
   const url = useBlobUrl(photo.image)
   return (
     <div className="fullscreen">
@@ -25,7 +28,7 @@ function FullPhoto({ photo, onClose, onDelete }: { photo: PhotoRow; onClose: () 
         <button className="btn" onClick={onClose}>← Retour</button>
         <button
           className="btn danger"
-          onClick={() => window.confirm('Supprimer cette photo ?') && onDelete()}
+          onClick={async () => (await confirmDialog('Supprimer cette photo ?')) && onDelete()}
         >
           🗑 Supprimer
         </button>

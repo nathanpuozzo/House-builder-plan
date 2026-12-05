@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { liveQuery } from 'dexie'
 import { db, type Plan } from './db'
+import { statusOf } from './status'
+import { useBackButton } from './backButton'
+import { ConfirmHost } from './confirm'
 import { resizeImage } from './images'
 import { PlanViewer } from './PlanViewer'
 import { useBlobUrl } from './useBlobUrl'
@@ -11,11 +14,29 @@ import { getStorageInfo, isSpaceLow, requestPersistence } from './storage'
 const SUGGESTIONS = ['Rez-de-chaussée', 'Étage', 'Sous-sol', 'Jardin']
 const PLAN_MAX_SIDE = 2000
 
-/** Liste des plans, mise à jour automatiquement quand la base change. */
-function usePlans(): Plan[] | undefined {
-  const [plans, setPlans] = useState<Plan[]>()
+type PlanWithStats = Plan & { total: number; doing: number; done: number }
+
+/** Liste des plans avec l'avancement de leurs tâches, mise à jour automatiquement quand la base change. */
+function usePlans(): PlanWithStats[] | undefined {
+  const [plans, setPlans] = useState<PlanWithStats[]>()
   useEffect(() => {
-    const sub = liveQuery(() => db.plans.orderBy('createdAt').toArray()).subscribe({
+    const sub = liveQuery(async () => {
+      const [list, tasks, steps] = await Promise.all([
+        db.plans.orderBy('createdAt').toArray(),
+        db.tasks.toArray(),
+        db.steps.toArray(),
+      ])
+      const status = new Map(tasks.map((t) => [t.id, statusOf(steps.filter((s) => s.taskId === t.id))]))
+      return list.map((p) => {
+        const mine = tasks.filter((t) => t.planId === p.id).map((t) => status.get(t.id))
+        return {
+          ...p,
+          total: mine.length,
+          doing: mine.filter((s) => s === 'doing').length,
+          done: mine.filter((s) => s === 'done').length,
+        }
+      })
+    }).subscribe({
       next: setPlans,
       error: (e) => console.error(e),
     })
@@ -24,18 +45,33 @@ function usePlans(): Plan[] | undefined {
   return plans
 }
 
-function PlanCard({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
+function PlanCard({ plan, onOpen }: { plan: PlanWithStats; onOpen: () => void }) {
   const url = useBlobUrl(plan.image)
+  const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
+  const summary =
+    plan.total === 0
+      ? 'Aucune tâche'
+      : [
+          plural(plan.total, 'tâche'),
+          plan.doing > 0 ? `${plan.doing} en cours` : '',
+          plan.done > 0 ? `${plan.done} terminée${plan.done > 1 ? 's' : ''}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
   return (
     <button className="card" onClick={onOpen}>
       <img src={url} alt="" />
-      <span className="name">{plan.name}</span>
+      <span>
+        <span className="name">{plan.name}</span>
+        <span className="muted small meta">{summary}</span>
+      </span>
     </button>
   )
 }
 
 /** Après avoir choisi une image : on donne un nom (touches rapides) puis on enregistre. */
 function NewPlan({ file, onDone }: { file: File; onDone: () => void }) {
+  useBackButton(onDone)
   const [name, setName] = useState('')
   const [image, setImage] = useState<{ blob: Blob; width: number; height: number }>()
   const [error, setError] = useState('')
@@ -118,7 +154,12 @@ export default function App() {
   } else if (newFile) {
     content = <NewPlan file={newFile} onDone={() => setNewFile(undefined)} />
   } else if (openPlan) {
-    return <PlanViewer plan={openPlan} onBack={() => setOpenId(undefined)} />
+    return (
+      <>
+        <PlanViewer plan={openPlan} onBack={() => setOpenId(undefined)} />
+        <ConfirmHost />
+      </>
+    )
   } else {
     content = (
       <>
@@ -160,6 +201,7 @@ export default function App() {
           e.target.value = '' // permet de rechoisir le même fichier
         }}
       />
+      <ConfirmHost />
     </main>
   )
 }

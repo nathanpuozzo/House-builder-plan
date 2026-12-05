@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { liveQuery } from 'dexie'
 import { db, deleteTask, type Photo, type Step, type Task } from './db'
 import { resizeImage } from './images'
+import { useBackButton } from './backButton'
+import { confirmDialog } from './confirmDialog'
 import { PhotoSection, type PhotoRow } from './PhotoSection'
 import { STATUS_ICON, STATUS_LABEL, statusOf } from './status'
 
@@ -72,6 +74,7 @@ function StepList({
 
 /** Fiche en bas de l'écran : créer ou modifier une tâche, avec ses étapes. */
 export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+  useBackButton(onClose)
   const existing = draft.kind === 'edit' ? draft.task : undefined
   const [title, setTitle] = useState(existing?.title ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
@@ -156,7 +159,7 @@ export function TaskSheet({ draft, onClose }: { draft: Draft; onClose: () => voi
   }
 
   async function remove() {
-    if (draft.kind === 'edit' && window.confirm(`Supprimer la tâche « ${draft.task.title} » ?`)) {
+    if (draft.kind === 'edit' && (await confirmDialog(`Supprimer la tâche « ${draft.task.title} » avec ses étapes et photos ?`))) {
       await deleteTask(draft.task.id)
       onClose()
     }

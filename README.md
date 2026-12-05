@@ -1,32 +1,61 @@
-# React + TypeScript + Vite
+# Petits travaux
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Application web pour suivre ses petits travaux (maison et jardin) depuis son GSM, pendant le chantier.
+Elle s'installe comme une vraie app (PWA), marche **sans internet** et garde tout **sur le téléphone**.
 
-Currently, two official plugins are available:
+**Adresse de l'app :** https://nathanpuozzo.github.io/House-builder-plan/
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Ce que fait la version 1
 
-## React Compiler
+- Importer l'image d'un plan (photo d'un plan papier, capture…) : étage, jardin, etc.
+- Toucher un point du plan pour créer une tâche (épingle), avec titre et description.
+- Ajouter ses étapes à la main et les cocher. Le statut se calcule seul :
+  **À faire** (gris) → **En cours** (orange) → **Terminé** (vert).
+- Prendre des photos liées à chaque tâche (appareil photo ou galerie).
+- Zoomer et déplacer le plan au doigt.
+- Sauvegarder / restaurer toutes les données dans un fichier.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Où sont mes données ?
 
-## Expanding the Oxlint configuration
+Uniquement dans le navigateur du téléphone (IndexedDB). **Rien n'est envoyé sur internet.**
+Pensez à faire une sauvegarde (bouton « 💾 Sauvegarde ») avant de changer de téléphone,
+de vider les données de Chrome ou de désinstaller l'app.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## Développer
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+Il faut Node.js 20 ou plus récent.
+
+```powershell
+npm install        # installe les outils (une seule fois)
+npm run dev        # lance l'app en local : http://localhost:5173
+npm test           # tests automatiques (statut, zoom, positions)
+npm run lint       # vérifie le code
+npm run build      # fabrique la version finale dans dist/
+npm run preview    # essaie la version finale en local : http://localhost:4173
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Mise en ligne
+
+Automatique : à chaque envoi sur la branche `main`, GitHub construit l'app et la publie sur GitHub Pages
+(voir `.github/workflows/deploy.yml`). Le mode « installable » et le mode hors ligne exigent le **HTTPS**,
+que GitHub Pages fournit.
+
+Quand une nouvelle version est publiée, un bandeau bleu « Nouvelle version disponible » apparaît sur l'accueil :
+il suffit de le toucher (l'app ne se recharge jamais toute seule, pour ne rien perdre en cours de saisie).
+
+## Organisation du code
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/db.ts` | Base de données : plans, tâches, étapes, photos |
+| `src/App.tsx` | Écran d'accueil (liste des plans) et ajout d'un plan |
+| `src/PlanViewer.tsx`, `src/zoom.ts` | Plan plein écran, zoom, épingles |
+| `src/TaskSheet.tsx`, `src/status.ts` | Fiche d'une tâche, étapes, calcul du statut |
+| `src/PhotoSection.tsx`, `src/images.ts` | Photos et réduction d'image |
+| `src/backup.ts`, `src/BackupScreen.tsx`, `src/storage.ts` | Sauvegarde, espace de stockage |
+| `src/backButton.ts`, `src/confirm.tsx` | Bouton retour du téléphone, confirmations |
+
+## Idées pour plus tard
+
+Guides générés par IA, aide à partir d'une photo, vidéos YouTube, vue isométrique, calques (électricité),
+zoom sur les photos, déplacement d'une épingle.

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { useBackButton } from './backButton'
+import { confirmDialog } from './confirmDialog'
 import { backupFileName, exportBackup, importBackup } from './backup'
 import { formatBytes, getStorageInfo, isSpaceLow, type StorageInfo } from './storage'
 
 export function BackupScreen({ onBack }: { onBack: () => void }) {
+  useBackButton(onBack)
   const fileInput = useRef<HTMLInputElement>(null)
   const [info, setInfo] = useState<StorageInfo>()
   const [busy, setBusy] = useState(false)
@@ -32,8 +35,9 @@ export function BackupScreen({ onBack }: { onBack: () => void }) {
   }
 
   async function restore(file: File) {
-    const ok = window.confirm(
+    const ok = await confirmDialog(
       'Restaurer cette sauvegarde ?\n\nTOUTES les données actuelles (plans, tâches, photos) seront remplacées par celles du fichier.',
+      'Restaurer',
     )
     if (!ok) return
     setBusy(true)
