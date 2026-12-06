@@ -5,6 +5,7 @@ import {
   floorColor,
   frontWallScale,
   LOWERED_WALL_HEIGHT,
+  pixelRatioFor,
   hasWebGL,
   ISO_ELEVATION,
   metersPerPixel,
@@ -185,5 +186,15 @@ describe('floorColor', () => {
     expect(new Set(wet).size).toBe(1)
     expect(new Set(dry).size).toBe(1)
     expect(wet[0]).not.toBe(dry[0])
+  })
+})
+
+describe('pixelRatioFor', () => {
+  it('GSM : jamais plus de 2', () => expect(pixelRatioFor(3, false)).toBe(2))
+  it('PC : jusqu’à 3', () => expect(pixelRatioFor(3, true)).toBe(3))
+  it('PC : écran normal = 1', () => expect(pixelRatioFor(1, true)).toBe(1))
+  it('jamais moins de 1 (valeur absente ou nulle)', () => {
+    expect(pixelRatioFor(0, true)).toBe(1)
+    expect(pixelRatioFor(Number.NaN, false)).toBe(1)
   })
 })

@@ -887,3 +887,60 @@ body {
 .sheet > * {
   flex-shrink: 0;
 }
+
+/* Version PC (écran large avec souris) : outils dans un panneau à gauche, plan / 3D en grand à droite */
+@media (min-width: 900px) and (pointer: fine) {
+  .viewer {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    grid-template-rows: repeat(8, auto) 1fr;
+    background: linear-gradient(90deg, var(--bg) 340px, #292524 340px);
+  }
+
+  .viewer > * {
+    grid-column: 1;
+    background: var(--bg);
+  }
+
+  .viewer > .viewer-area,
+  .viewer > .view3d-area,
+  .viewer > .view3d-message {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    background: transparent;
+  }
+
+  .viewer > .view3d-message {
+    background: var(--bg);
+  }
+
+  .viewer > .viewer-bar:last-child {
+    padding-bottom: 8px;
+  }
+
+  .editor-tools .chips,
+  .editor-tools .chips.widths {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .editor-tools .chip {
+    min-height: 44px;
+  }
+
+  .sheet {
+    max-height: none;
+    border-radius: 0;
+    overflow-y: auto;
+  }
+
+  .legend-panel {
+    top: 12px;
+    right: 12px;
+  }
+
+  .viewer-hint {
+    text-align: left;
+    font-size: 14px;
+  }
+}

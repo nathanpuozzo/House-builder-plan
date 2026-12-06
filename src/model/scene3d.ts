@@ -98,6 +98,17 @@ export function clampZoom3d(z: number): number {
   return Math.min(ZOOM3D_MAX, Math.max(ZOOM3D_MIN, z))
 }
 
+/** Netteté de la 3D : au plus 2 sur GSM (pour rester fluide), jusqu'à 3 sur PC, jamais moins de 1. */
+export function pixelRatioFor(devicePixelRatio: number, isDesktop: boolean): number {
+  const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1
+  return Math.max(1, Math.min(dpr, isDesktop ? 3 : 2))
+}
+
+/** L'écran est-il celui d'un PC (large, avec une souris) ? Même condition que la mise en page PC du CSS. */
+export function isDesktopScreen(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(min-width: 900px) and (pointer: fine)').matches
+}
+
 /** Le téléphone sait-il afficher de la 3D (WebGL) ? */
 export function hasWebGL(
   createCanvas: () => { getContext(id: string): unknown } = () => document.createElement('canvas'),

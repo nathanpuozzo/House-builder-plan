@@ -4,7 +4,7 @@ import { STATUS_COLOR } from '../status'
 import type { TaskWithStatus } from '../useTasks'
 import { useBackButton } from '../backButton'
 import { useBlobUrl } from '../useBlobUrl'
-import { cameraOffset, clampZoom3d, floorColor, frontWallScale, hasWebGL, metersPerPixel, nearestPoint, panTarget, pinPosition, STYLE, toWorld } from './scene3d'
+import { cameraOffset, clampZoom3d, floorColor, frontWallScale, hasWebGL, isDesktopScreen, metersPerPixel, nearestPoint, panTarget, pinPosition, pixelRatioFor, STYLE, toWorld } from './scene3d'
 import { wallPieces } from './openings'
 import { objectBoxes, OBJECT_SPECS } from './objects'
 import { itemOpacity, roomOfPoint, wallTouchesRoom } from './rooms'
@@ -92,7 +92,8 @@ export function View3D({
       if (disposed) return
 
       const renderer = new THREE.WebGLRenderer({ antialias: true })
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+      const desktop = isDesktopScreen()
+      renderer.setPixelRatio(pixelRatioFor(window.devicePixelRatio, desktop))
       renderer.setClearColor(STYLE.background)
       renderer.shadowMap.enabled = true
       renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -116,7 +117,8 @@ export function View3D({
       const reach = Math.max(widthM, heightM) * 0.75
       sun.position.set(center.x + reach * 0.6, reach * 1.1, center.z + reach * 0.5)
       sun.target.position.set(center.x, 0, center.z)
-      sun.shadow.mapSize.set(2048, 2048)
+      const shadowSize = desktop ? 4096 : 2048
+      sun.shadow.mapSize.set(shadowSize, shadowSize)
       sun.shadow.camera.left = -reach
       sun.shadow.camera.right = reach
       sun.shadow.camera.top = reach
