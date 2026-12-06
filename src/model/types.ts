@@ -56,7 +56,7 @@ export type ObjectType =
   | 'lampe'
   | 'plante'
 
-export type OpeningKind = 'porte' | 'fenetre'
+export type OpeningKind = 'porte' | 'fenetre' | 'baie'
 
 /** Porte ou fenêtre percée dans un mur : `t` (0–1) est la position du centre le long du mur. */
 export interface Opening {
@@ -76,6 +76,8 @@ export interface ModelObject {
   x: number
   y: number
   rotation: Rotation
+  /** Taille réglée (mètres) ; les valeurs absentes gardent celles du modèle d'objet. */
+  size?: { w?: number; d?: number; h?: number }
 }
 
 /** Maquette d'un plan : murs, pièces et objets, enregistrée dans le champ `model` du plan. */

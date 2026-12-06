@@ -6,6 +6,7 @@ import { WALL_THICKNESS_METERS, type Opening, type OpeningKind, type PlanModel, 
 export const OPENING_SPECS: Record<OpeningKind, { label: string; width: number; sill: number; height: number }> = {
   porte: { label: 'Porte', width: 0.9, sill: 0, height: 2.05 },
   fenetre: { label: 'Fenêtre', width: 1.2, sill: 0.9, height: 1.1 },
+  baie: { label: 'Baie vitrée', width: 2.4, sill: 0, height: 2.1 },
 }
 
 export function addOpening(model: PlanModel, wallId: number, t: number, kind: OpeningKind): PlanModel {
@@ -17,6 +18,12 @@ export function addOpening(model: PlanModel, wallId: number, t: number, kind: Op
     kind,
   }
   return { ...model, nextId: model.nextId + 1, openings: [...(model.openings ?? []), opening] }
+}
+
+/** Change la largeur d'une ouverture (bornée entre 0,4 et 6 m). */
+export function setOpeningWidth(model: PlanModel, openingId: number, width: number): PlanModel {
+  const w = Math.min(6, Math.max(0.4, width))
+  return { ...model, openings: (model.openings ?? []).map((o) => (o.id === openingId ? { ...o, width: w } : o)) }
 }
 
 export function removeOpening(model: PlanModel, openingId: number): PlanModel {

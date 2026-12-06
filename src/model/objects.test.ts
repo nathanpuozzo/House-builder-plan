@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addObject,
+  effectiveSize,
   elevationOf,
   isStackable,
   isSupport,
@@ -10,6 +11,7 @@ import {
   OBJECT_SPECS,
   removeObject,
   rotateObject,
+  updateObject,
 } from './objects'
 import { emptyModel, type ModelObject } from './types'
 
@@ -223,5 +225,43 @@ describe('moveObject', () => {
 
   it('un identifiant inconnu ne change rien (même objet)', () => {
     expect(moveObject(two, 99, { x: 1, y: 1 })).toBe(two)
+  })
+})
+
+describe('tailles réglables', () => {
+  it('sans réglage, la taille est celle du modèle', () => {
+    expect(effectiveSize(obj('table'))).toEqual({ w: 1.6, d: 0.9, h: 0.75 })
+  })
+
+  it('une taille personnalisée remplace seulement les valeurs données', () => {
+    expect(effectiveSize({ ...obj('table'), size: { w: 3 } })).toEqual({ w: 3, d: 0.9, h: 0.75 })
+  })
+
+  it('une cuisine de 4 m a des boîtes sur 4 m, une seule fois', () => {
+    const boxes = objectBoxes({ ...obj('cuisine'), size: { w: 4 } }, plan, model)
+    const xs = boxes.flatMap((b) => [b.cx - b.sx / 2, b.cx + b.sx / 2])
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(4)
+  })
+
+  it('une table de 3 m a ses pieds aux coins', () => {
+    const boxes = objectBoxes({ ...obj('table'), size: { w: 3 } }, plan, model)
+    const legs = boxes.filter((b) => b.sy > 0.5)
+    expect(legs).toHaveLength(4)
+    expect(Math.max(...legs.map((b) => Math.abs(b.cx - 5)))).toBeGreaterThan(1.3)
+  })
+
+  it('un objet empilé suit la hauteur réglée du support', () => {
+    const m = { ...model, objects: [{ ...obj('commode'), size: { h: 1.2 } }, { ...obj('lampe'), id: 2 }] }
+    expect(elevationOf(m.objects[1], plan, m)).toBeCloseTo(1.2)
+  })
+
+  it('updateObject change la taille de l’objet visé', () => {
+    const m = { ...model, objects: [obj('table')] }
+    expect(updateObject(m, 1, { size: { w: 2.4 } }).objects[0].size).toEqual({ w: 2.4 })
+  })
+
+  it('updateObject borne les tailles entre 0,2 m et 8 m', () => {
+    const m = { ...model, objects: [obj('table')] }
+    expect(updateObject(m, 1, { size: { w: 20, d: 0.01 } }).objects[0].size).toEqual({ w: 8, d: 0.2 })
   })
 })

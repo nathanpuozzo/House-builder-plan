@@ -35,13 +35,19 @@ export const isStackable = (type: ObjectType): boolean => STACKABLE.includes(typ
  * Hauteur (m) à laquelle un objet est posé : le dessus du meuble le plus haut sous son centre, sinon le sol.
  * Un seul niveau : un meuble reste toujours au sol, et seuls les petits objets se posent dessus.
  */
+/** Taille réelle d'un objet : celle du modèle, remplacée par les valeurs réglées par l'utilisateur. */
+export function effectiveSize(obj: Pick<ModelObject, 'type' | 'size'>): { w: number; d: number; h: number } {
+  const spec = OBJECT_SPECS[obj.type]
+  return { w: obj.size?.w ?? spec.w, d: obj.size?.d ?? spec.d, h: obj.size?.h ?? spec.h }
+}
+
 export function elevationOf(obj: ModelObject, plan: PlanSize, model: PlanModel): number {
   if (!isStackable(obj.type)) return 0
   const here = toWorld(obj, plan, model.widthMeters)
   let top = 0
   for (const other of model.objects) {
     if (other.id === obj.id || !isSupport(other.type)) continue
-    const spec = OBJECT_SPECS[other.type]
+    const spec = effectiveSize(other)
     const c = toWorld(other, plan, model.widthMeters)
     const dx = here.x - c.x
     const dz = here.z - c.z
@@ -58,7 +64,7 @@ const STAIR_STEPS = 10
 
 /** Boîtes 3D d'un objet, centré sur son point et tourné de `rotation` degrés autour de l'axe vertical. */
 export function objectBoxes(obj: ModelObject, plan: PlanSize, model: PlanModel): Box[] {
-  const spec = OBJECT_SPECS[obj.type]
+  const spec = { ...OBJECT_SPECS[obj.type], ...effectiveSize(obj) }
   const center = toWorld(obj, plan, model.widthMeters)
   const rotY = (-obj.rotation * Math.PI) / 180
   const cos = Math.cos(rotY)
@@ -104,8 +110,8 @@ export function objectBoxes(obj: ModelObject, plan: PlanSize, model: PlanModel):
         part(0, 0, spec.w, 0.22, spec.d, '#a9774a'),
         part(0, 0.04, spec.w - 0.1, 0.16, spec.d - 0.1, '#f4efe6', 0.22),
         part(0, -spec.d / 2 + 0.04, spec.w, spec.h, 0.08, '#8d5f38'),
-        part(-0.5, -spec.d / 2 + 0.4, 0.6, 0.1, 0.35, '#ffffff', 0.38),
-        part(0.5, -spec.d / 2 + 0.4, 0.6, 0.1, 0.35, '#ffffff', 0.38),
+        part(-spec.w / 4, -spec.d / 2 + 0.4, 0.6, 0.1, 0.35, '#ffffff', 0.38),
+        part(spec.w / 4, -spec.d / 2 + 0.4, 0.6, 0.1, 0.35, '#ffffff', 0.38),
       ]
     case 'table-basse': {
       const legW = 0.05
@@ -135,10 +141,10 @@ export function objectBoxes(obj: ModelObject, plan: PlanSize, model: PlanModel):
       return [
         part(0, 0, spec.w, 0.85, spec.d - 0.02, '#f3ead8'),
         part(0, 0, spec.w, 0.03, spec.d, '#5b5f66', 0.85),
-        part(-0.6, 0.02, 0.5, 0.02, 0.38, '#c9ced3', 0.88),
-        part(0.6, 0.02, 0.5, 0.02, 0.38, '#2b2d33', 0.88),
-        part(-0.6, spec.d / 2 + 0.01, 0.2, 0.03, 0.03, '#9aa0a6', 0.7),
-        part(0.6, spec.d / 2 + 0.01, 0.2, 0.03, 0.03, '#9aa0a6', 0.7),
+        part(-spec.w / 4, 0.02, 0.5, 0.02, spec.d - 0.22, '#c9ced3', 0.88),
+        part(spec.w / 4, 0.02, 0.5, 0.02, spec.d - 0.22, '#2b2d33', 0.88),
+        part(-spec.w / 4, spec.d / 2 + 0.01, 0.2, 0.03, 0.03, '#9aa0a6', 0.7),
+        part(spec.w / 4, spec.d / 2 + 0.01, 0.2, 0.03, 0.03, '#9aa0a6', 0.7),
       ]
     case 'baignoire':
       return [
@@ -199,8 +205,8 @@ export function objectBoxes(obj: ModelObject, plan: PlanSize, model: PlanModel):
   }
 }
 
-export function addObject(model: PlanModel, type: ObjectType, p: Point): PlanModel {
-  const obj: ModelObject = { id: model.nextId, type, x: p.x, y: p.y, rotation: 0 }
+export function addObject(model: PlanModel, type: ObjectType, p: Point, rotation: Rotation = 0): PlanModel {
+  const obj: ModelObject = { id: model.nextId, type, x: p.x, y: p.y, rotation }
   return { ...model, nextId: model.nextId + 1, objects: [...model.objects, obj] }
 }
 
@@ -213,9 +219,9 @@ export function rotateObject(model: PlanModel, objectId: number): PlanModel {
   }
 }
 
-export function moveObject(model: PlanModel, objectId: number, p: Point): PlanModel {
+export function moveObject(model: PlanModel, objectId: number, p: Point, rotation?: Rotation): PlanModel {
   if (!model.objects.some((o) => o.id === objectId)) return model
-  return { ...model, objects: model.objects.map((o) => (o.id === objectId ? { ...o, x: p.x, y: p.y } : o)) }
+  return { ...model, objects: model.objects.map((o) => (o.id === objectId ? { ...o, x: p.x, y: p.y, rotation: rotation ?? o.rotation } : o)) }
 }
 
 export function removeObject(model: PlanModel, objectId: number): PlanModel {
@@ -236,4 +242,26 @@ export function objectAt(p: Point, objects: ModelObject[], plan: PlanSize, radiu
     }
   }
   return best
+}
+
+const SIZE_MIN = 0.2
+const SIZE_MAX = 8
+
+/** Change la taille (largeur, profondeur ou hauteur, en mètres) d'un objet ; chaque valeur est bornée entre 0,2 et 8 m. */
+export function updateObject(model: PlanModel, objectId: number, patch: { size?: ModelObject['size'] }): PlanModel {
+  if (!model.objects.some((o) => o.id === objectId)) return model
+  const clamp = (v: number | undefined) => (v === undefined ? undefined : Math.min(SIZE_MAX, Math.max(SIZE_MIN, v)))
+  return {
+    ...model,
+    objects: model.objects.map((o) => {
+      if (o.id !== objectId) return o
+      if (!patch.size) return o
+      const merged = { ...o.size, ...patch.size }
+      const size: NonNullable<ModelObject['size']> = {}
+      if (merged.w !== undefined) size.w = clamp(merged.w)
+      if (merged.d !== undefined) size.d = clamp(merged.d)
+      if (merged.h !== undefined) size.h = clamp(merged.h)
+      return { ...o, size }
+    }),
+  }
 }

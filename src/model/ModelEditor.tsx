@@ -7,12 +7,13 @@ import { ZoomBar } from '../ZoomBar'
 import { screenToPercent } from '../zoom'
 import { confirmDialog } from '../confirmDialog'
 import { addWall, removeWall, snapPoint, wallAt } from './geometry'
-import { addObject, isStackable, isSupport, moveObject, objectAt, OBJECT_SPECS, removeObject, rotateObject } from './objects'
-import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, removeOpening } from './openings'
+import { addObject, effectiveSize, isStackable, isSupport, moveObject, objectAt, OBJECT_SPECS, removeObject, rotateObject, updateObject } from './objects'
+import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, removeOpening, setOpeningWidth } from './openings'
+import { MeterField } from './MeterField'
 import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
-import { snapObject } from './snap'
+import { snapPlacement } from './snap'
 import { saveModel } from './store'
-import { emptyModel, type ObjectType, type OpeningKind, type PlanModel, type Point, type RoomType, type WallKind } from './types'
+import { emptyModel, type ObjectType, type OpeningKind, type PlanModel, type Point, type RoomType, type Rotation, type WallKind } from './types'
 
 /** Onglets de l'éditeur (étendu aux pièces et aux objets dans les tâches suivantes). */
 export type EditorTab = 'murs' | 'pieces' | 'objets' | 'ouvertures'
@@ -67,9 +68,10 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     const moving = d.before.objects.find((o) => o.id === d.id)
     if (!moving) return
     const radius = SNAP_SCREEN_PX / ((w * view.k) / plan.width)
-    const snapped = snapObject({
+    const snapped = snapPlacement({
       type: moving.type,
       rotation: moving.rotation,
+      size: moving.size,
       p: pct,
       walls: d.before.walls,
       objects: d.before.objects,
@@ -78,7 +80,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       model: d.before,
       radiusPx: radius,
     })
-    const next = moveObject(d.before, d.id, snapped)
+    const next = moveObject(d.before, d.id, snapped.p, snapped.rotation as Rotation)
     d.latest = next
     setModel(next)
   }
@@ -146,7 +148,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
         return
       }
       setSelectedObj(model.nextId) // le nouvel objet prend le prochain identifiant
-      const placed = snapObject({
+      const placed = snapPlacement({
         type: objType,
         rotation: 0,
         p: pct,
@@ -156,7 +158,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
         model,
         radiusPx: radius,
       })
-      commit(addObject(model, objType, placed))
+      commit(addObject(model, objType, placed.p, placed.rotation as Rotation))
       return
     }
 
@@ -210,6 +212,9 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   async function deleteRoom(id: number, name: string) {
     if (await confirmDialog(`Supprimer la pièce « ${name} » ?`)) commit(removeRoom(model, id))
   }
+
+  const selectedObject = model.objects.find((o) => o.id === selectedObj)
+  const selectedOpeningObj = (model.openings ?? []).find((o) => o.id === selectedOpening)
 
   const endpoints = model.walls.flatMap((wall) => [
     { key: `${wall.id}a`, x: wall.x1, y: wall.y1 },
@@ -275,6 +280,11 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                 🗑 Supprimer
               </button>
             </div>
+            {selectedOpeningObj && (
+              <div className="size-row">
+                <MeterField label="Largeur (m)" value={selectedOpeningObj.width} min={0.4} max={6} onCommit={(v) => commit(setOpeningWidth(model, selectedOpeningObj.id, v))} />
+              </div>
+            )}
           </>
         ) : tab === 'objets' ? (
           <>
@@ -293,6 +303,12 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                 🗑 Supprimer
               </button>
             </div>
+            {selectedObject && (
+              <div className="size-row">
+                <MeterField label="Longueur (m)" value={effectiveSize(selectedObject).w} min={0.2} max={8} onCommit={(v) => commit(updateObject(model, selectedObject.id, { size: { w: v } }))} />
+                <MeterField label="Profondeur (m)" value={effectiveSize(selectedObject).d} min={0.2} max={8} onCommit={(v) => commit(updateObject(model, selectedObject.id, { size: { d: v } }))} />
+              </div>
+            )}
             {isStackable(objType) && (
               <p className="editor-hint">Touchez un meuble pour y poser l’objet.</p>
             )}
@@ -387,7 +403,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
               })}
             </svg>
             {model.objects.map((o) => {
-              const spec = OBJECT_SPECS[o.type]
+              const spec = { ...OBJECT_SPECS[o.type], ...effectiveSize(o) }
               const heightMeters = (model.widthMeters * plan.height) / plan.width
               return (
                 <div
@@ -432,7 +448,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
 
       <p className="viewer-hint">
         {tab === 'ouvertures'
-          ? 'Touchez un mur pour y poser la porte ou la fenêtre'
+          ? 'Touchez un mur pour y poser la porte, la fenêtre ou la baie'
           : tab === 'objets'
           ? 'Choisissez un objet, puis touchez le plan pour le placer'
           : tab === 'pieces'

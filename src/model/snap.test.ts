@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { objectHalfExtents, snapObject } from './snap'
+import { objectHalfExtents, snapObject, snapPlacement } from './snap'
 import { emptyModel, type ModelObject, type Wall } from './types'
 
 // Plan 1000×500 px pour 10 m : 1 % en x = 0,1 m ; 1 % en y = 0,05 m ; 1 px = 0,01 m
@@ -89,5 +89,49 @@ describe('snapObject — autres objets', () => {
   it('un petit objet (TV) ne s’aimante pas aux côtés d’un meuble', () => {
     const p = snapObject({ ...base, type: 'tv', p: { x: 62, y: 50 }, objects: [commode] })
     expect(p).toEqual({ x: 62, y: 50 })
+  })
+})
+
+describe('snapPlacement — le dos contre le mur', () => {
+  const horizontal = [wall(10, 50, 90, 50)] // z = 2,5 m
+  const vertical = [wall(50, 20, 50, 80)] // x = 5 m
+
+  it('commode au-dessus d’un mur horizontal : dos vers le mur (180°)', () => {
+    const r = snapPlacement({ ...base, type: 'commode', p: { x: 50, y: 47 }, walls: horizontal })
+    expect(r.rotation).toBe(180)
+    expect(r.p.y).toBeCloseTo(43) // 2,4 − 0,25 = 2,15 m
+  })
+
+  it('commode sous un mur horizontal : dos vers le mur (0°)', () => {
+    const r = snapPlacement({ ...base, type: 'commode', rotation: 180, p: { x: 50, y: 53 }, walls: horizontal })
+    expect(r.rotation).toBe(0)
+    expect(r.p.y).toBeCloseTo(57) // 2,6 + 0,25 = 2,85 m
+  })
+
+  it('canapé à gauche d’un mur vertical : dos vers l’est (90°)', () => {
+    const r = snapPlacement({ ...base, type: 'canape', p: { x: 46.5, y: 50 }, walls: vertical })
+    expect(r.rotation).toBe(90)
+  })
+
+  it('canapé à droite d’un mur vertical : dos vers l’ouest (270°)', () => {
+    const r = snapPlacement({ ...base, type: 'canape', p: { x: 53.5, y: 50 }, walls: vertical })
+    expect(r.rotation).toBe(270)
+  })
+
+  it('une table garde son sens', () => {
+    const r = snapPlacement({ ...base, type: 'table', rotation: 90, p: { x: 50, y: 47 }, walls: horizontal })
+    expect(r.rotation).toBe(90)
+  })
+
+  it('loin d’un mur, le sens ne change pas', () => {
+    const r = snapPlacement({ ...base, type: 'commode', rotation: 90, p: { x: 20, y: 20 }, walls: horizontal })
+    expect(r.rotation).toBe(90)
+    expect(r.p).toEqual({ x: 20, y: 20 })
+  })
+
+  it('tient compte d’une taille personnalisée', () => {
+    const r = snapPlacement({ ...base, type: 'commode', size: { d: 1.0 }, p: { x: 50, y: 45 }, walls: horizontal, radiusPx: 40 })
+    expect(r.rotation).toBe(180)
+    expect(r.p.y).toBeCloseTo(38) // 2,4 − 0,5 = 1,9 m
   })
 })

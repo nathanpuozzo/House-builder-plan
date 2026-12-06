@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addWall, removeWall } from './geometry'
-import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, removeOpening, wallPieces } from './openings'
+import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, removeOpening, setOpeningWidth, wallPieces } from './openings'
 import { wallBox } from './scene3d'
 import { emptyModel, type PlanModel } from './types'
 
@@ -110,5 +110,18 @@ describe('openingSegment', () => {
     const seg = openingSegment(m.openings![0], wall, plan, m)
     expect(seg.x1).toBeCloseTo(20)
     expect(seg.x2).toBeCloseTo(29)
+  })
+})
+
+describe('baie vitrée et largeur réglable', () => {
+  it('une baie vitrée est large et va du sol à 2,1 m', () => {
+    expect(OPENING_SPECS.baie).toMatchObject({ width: 2.4, sill: 0, height: 2.1 })
+  })
+
+  it('la largeur d’une ouverture se règle (entre 0,4 et 6 m)', () => {
+    const m = addOpening({ ...emptyModel(), widthMeters: 10 }, 1, 0.5, 'baie')
+    expect(setOpeningWidth(m, m.openings![0].id, 3).openings![0].width).toBe(3)
+    expect(setOpeningWidth(m, m.openings![0].id, 20).openings![0].width).toBe(6)
+    expect(setOpeningWidth(m, m.openings![0].id, 0.1).openings![0].width).toBe(0.4)
   })
 })
