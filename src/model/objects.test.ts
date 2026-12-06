@@ -63,7 +63,21 @@ describe('objectBoxes', () => {
     expect(objectBoxes(obj('etagere'), plan, model).length).toBeGreaterThanOrEqual(7)
   })
 
+  it('plus aucun de ces objets n’est un simple cube', () => {
+    const minParts = { table: 5, cuisine: 5, baignoire: 5, douche: 4, wc: 3, bureau: 7, lampe: 3, plante: 3 } as const
+    for (const [type, n] of Object.entries(minParts)) {
+      expect(objectBoxes(obj(type as ModelObject['type']), plan, model).length, type).toBeGreaterThanOrEqual(n)
+    }
+  })
+
+  it('le bureau porte un écran qui dépasse du plateau', () => {
+    const top = Math.max(...objectBoxes(obj('bureau'), plan, model).map((b) => b.cy + b.sy / 2))
+    expect(top).toBeGreaterThan(OBJECT_SPECS.bureau.h + 0.3)
+  })
+
   it('chaque meuble reste dans son empreinte et sous sa hauteur', () => {
+    // éléments qui dépassent volontairement : écran, pommeau de douche, réservoir, robinet
+    const extra: Partial<Record<keyof typeof OBJECT_SPECS, number>> = { bureau: 0.5, douche: 1.9, wc: 0.5, baignoire: 0.2 }
     for (const type of Object.keys(OBJECT_SPECS) as (keyof typeof OBJECT_SPECS)[]) {
       const spec = OBJECT_SPECS[type]
       for (const b of objectBoxes(obj(type), plan, model)) {
@@ -71,7 +85,7 @@ describe('objectBoxes', () => {
         const lz = Math.abs(b.cz - 2.5) + b.sz / 2
         expect(lx, type + ' largeur').toBeLessThanOrEqual(spec.w / 2 + 0.05)
         expect(lz, type + ' profondeur').toBeLessThanOrEqual(spec.d / 2 + 0.05)
-        expect(b.cy + b.sy / 2, type + ' hauteur').toBeLessThanOrEqual(spec.h + 1e-6)
+        expect(b.cy + b.sy / 2, type + ' hauteur').toBeLessThanOrEqual(spec.h + (extra[type] ?? 0) + 1e-6)
         expect(b.cy - b.sy / 2, type + ' sous le sol').toBeGreaterThanOrEqual(-1e-6)
       }
     }

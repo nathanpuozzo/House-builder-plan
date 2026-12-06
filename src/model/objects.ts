@@ -125,6 +125,68 @@ export function objectBoxes(obj: ModelObject, plan: PlanSize, model: PlanModel):
         part(0, 0, spec.w, 0.03, spec.d, spec.color, spec.h - 0.03),
       ]
     }
+    case 'table': {
+      const lx = spec.w / 2 - 0.08
+      const lz = spec.d / 2 - 0.08
+      const leg = (sx: number, sz: number) => part(sx * lx, sz * lz, 0.07, spec.h - 0.05, 0.07, '#8a5a2b')
+      return [part(0, 0, spec.w, 0.05, spec.d, spec.color, spec.h - 0.05), leg(-1, -1), leg(1, -1), leg(-1, 1), leg(1, 1)]
+    }
+    case 'cuisine':
+      return [
+        part(0, 0, spec.w, 0.85, spec.d - 0.02, '#f3ead8'),
+        part(0, 0, spec.w, 0.03, spec.d, '#5b5f66', 0.85),
+        part(-0.6, 0.02, 0.5, 0.02, 0.38, '#c9ced3', 0.88),
+        part(0.6, 0.02, 0.5, 0.02, 0.38, '#2b2d33', 0.88),
+        part(-0.6, spec.d / 2 + 0.01, 0.2, 0.03, 0.03, '#9aa0a6', 0.7),
+        part(0.6, spec.d / 2 + 0.01, 0.2, 0.03, 0.03, '#9aa0a6', 0.7),
+      ]
+    case 'baignoire':
+      return [
+        part(0, 0, spec.w, 0.15, spec.d, '#f4f6f7'),
+        part(0, -spec.d / 2 + 0.05, spec.w, spec.h - 0.15, 0.1, '#f4f6f7', 0.15),
+        part(0, spec.d / 2 - 0.05, spec.w, spec.h - 0.15, 0.1, '#f4f6f7', 0.15),
+        part(-spec.w / 2 + 0.05, 0, 0.1, spec.h - 0.15, spec.d - 0.2, '#f4f6f7', 0.15),
+        part(spec.w / 2 - 0.05, 0, 0.1, spec.h - 0.15, spec.d - 0.2, '#f4f6f7', 0.15),
+        part(0, 0, spec.w - 0.2, 0.01, spec.d - 0.2, '#7fd3e8', 0.4),
+        part(-spec.w / 2 + 0.25, -spec.d / 2 + 0.05, 0.05, 0.15, 0.05, '#9aa0a6', spec.h),
+      ]
+    case 'douche':
+      return [
+        part(0, 0, spec.w, 0.08, spec.d, '#e9edf0'),
+        part(0, 0, 0.12, 0.01, 0.12, '#555963', 0.08),
+        part(-spec.w / 2 + 0.06, -spec.d / 2 + 0.06, 0.04, 1.8, 0.04, '#9aa0a6', 0.08),
+        part(-spec.w / 2 + 0.2, -spec.d / 2 + 0.12, 0.25, 0.04, 0.15, '#9aa0a6', 1.85),
+        part(0, spec.d / 2 - 0.01, spec.w, 0.2, 0.02, '#bfe6f5', 0.08),
+      ]
+    case 'wc':
+      return [
+        part(0, -spec.d / 2 + 0.1, 0.38, 0.4, 0.2, '#f4f6f7', 0.4),
+        part(0, 0.1, 0.3, 0.4, 0.38, '#f4f6f7'),
+        part(0, 0.12, 0.38, 0.03, 0.44, '#e5e7eb', 0.4),
+      ]
+    case 'bureau':
+      return [
+        part(0, 0, spec.w, 0.04, spec.d, spec.color, 0.71),
+        part(-spec.w / 2 + 0.2, 0, 0.4, 0.71, spec.d - 0.05, '#92400e'),
+        part(spec.w / 2 - 0.04, 0, 0.04, 0.71, spec.d - 0.05, '#92400e'),
+        part(0.1, -0.1, 0.2, 0.02, 0.15, '#555963', 0.75),
+        part(0.1, -0.1, 0.04, 0.12, 0.04, '#555963', 0.77),
+        part(0.1, -0.12, 0.55, 0.33, 0.03, '#2b2d33', 0.89),
+        part(0.1, 0.15, 0.4, 0.015, 0.13, '#d1d5db', 0.75),
+      ]
+    case 'lampe':
+      return [
+        part(0, 0, 0.18, 0.03, 0.18, '#555963'),
+        part(0, 0, 0.03, 0.27, 0.03, '#555963', 0.03),
+        part(0, 0, 0.26, 0.2, 0.26, '#fde68a', 0.3),
+      ]
+    case 'plante':
+      return [
+        part(0, 0, 0.3, 0.25, 0.3, '#b4532a'),
+        part(0, 0, 0.38, 0.25, 0.38, '#2f9e4f', 0.25),
+        part(0, 0, 0.3, 0.2, 0.3, '#22863f', 0.45),
+        part(0, 0, 0.18, 0.15, 0.18, '#3fb862', 0.65),
+      ]
     case 'commode':
     case 'meuble-tv':
       return [
