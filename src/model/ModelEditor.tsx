@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Plan } from '../db'
 import { useBlobUrl } from '../useBlobUrl'
 import { useBackButton } from '../backButton'
@@ -214,6 +214,40 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   }
 
   const selectedObject = model.objects.find((o) => o.id === selectedObj)
+
+  /** Raccourcis clavier (PC) : Ctrl+Z, et pour l'objet choisi Suppr, R et les flèches. */
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        undo()
+        return
+      }
+      if (tab !== 'objets' || !selectedObject) return
+      const step = e.shiftKey ? 0.25 : 0.05
+      const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0
+      const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0
+      if (e.key === 'Delete') {
+        e.preventDefault()
+        void deleteObject()
+      } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) {
+        commit(updateObject(model, selectedObject.id, { rotation: selectedObject.rotation + 15 }))
+      } else if (dx !== 0 || dy !== 0) {
+        e.preventDefault()
+        const heightMeters = (model.widthMeters * plan.height) / plan.width
+        commit(
+          updateObject(model, selectedObject.id, {
+            x: Math.min(100, Math.max(0, selectedObject.x + (dx / model.widthMeters) * 100)),
+            y: Math.min(100, Math.max(0, selectedObject.y + (dy / heightMeters) * 100)),
+          }),
+        )
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
   const selectedOpeningObj = (model.openings ?? []).find((o) => o.id === selectedOpening)
 
   const endpoints = model.walls.flatMap((wall) => [
@@ -304,10 +338,19 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
               </button>
             </div>
             {selectedObject && (
+              <>
               <div className="size-row">
                 <MeterField label="Longueur (m)" value={effectiveSize(selectedObject).w} min={0.2} max={8} onCommit={(v) => commit(updateObject(model, selectedObject.id, { size: { w: v } }))} />
                 <MeterField label="Profondeur (m)" value={effectiveSize(selectedObject).d} min={0.2} max={8} onCommit={(v) => commit(updateObject(model, selectedObject.id, { size: { d: v } }))} />
+                <span className="pc-only">
+                  <MeterField label="Hauteur (m)" value={effectiveSize(selectedObject).h} min={0.2} max={8} onCommit={(v) => commit(updateObject(model, selectedObject.id, { size: { h: v } }))} />
+                </span>
+                <span className="pc-only">
+                  <MeterField label="Rotation (°)" value={selectedObject.rotation} min={0} max={360} onCommit={(v) => commit(updateObject(model, selectedObject.id, { rotation: v }))} />
+                </span>
               </div>
+              <p className="editor-hint pc-only">Clavier : Suppr supprime · R tourne de 15° · flèches déplacent de 5 cm (Maj : 25 cm) · Ctrl+Z annule.</p>
+              </>
             )}
             {isStackable(objType) && (
               <p className="editor-hint">Touchez un meuble pour y poser l’objet.</p>

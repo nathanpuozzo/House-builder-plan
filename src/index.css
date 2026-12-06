@@ -805,6 +805,11 @@ body {
   gap: 12px;
 }
 
+.pc-only {
+  display: none;
+  flex: 1;
+}
+
 .size-row label {
   flex: 1;
   display: flex;
@@ -942,5 +947,17 @@ body {
   .viewer-hint {
     text-align: left;
     font-size: 14px;
+  }
+}
+
+@media (min-width: 900px) and (pointer: fine) {
+  .size-row {
+    flex-wrap: wrap;
+  }
+  .pc-only {
+    display: block;
+  }
+  .size-row .pc-only {
+    display: flex;
   }
 }

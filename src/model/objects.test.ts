@@ -186,6 +186,31 @@ describe('rotateObject', () => {
   })
 })
 
+describe('rotation libre', () => {
+  it('un objet à 45° est tourné de −π/4 autour de la verticale', () => {
+    const boxes = objectBoxes(obj('tv', 45), plan, model)
+    expect(boxes[0].rotY).toBeCloseTo(-Math.PI / 4)
+  })
+
+  it('rotateObject ajoute 90° à un angle libre, modulo 360', () => {
+    const m = rotateObject({ ...model, objects: [obj('tv', 300)] }, 1)
+    expect(m.objects[0].rotation).toBe(30)
+  })
+
+  it('updateObject règle un angle libre, ramené entre 0 et 360', () => {
+    const m = { ...model, objects: [obj('tv')] }
+    expect(updateObject(m, 1, { rotation: 45 }).objects[0].rotation).toBe(45)
+    expect(updateObject(m, 1, { rotation: -15 }).objects[0].rotation).toBe(345)
+    expect(updateObject(m, 1, { rotation: 375 }).objects[0].rotation).toBe(15)
+  })
+
+  it('updateObject déplace x et y sans toucher au reste', () => {
+    const m = { ...model, objects: [obj('tv', 90)] }
+    const next = updateObject(m, 1, { x: 10, y: 20 }).objects[0]
+    expect(next).toMatchObject({ x: 10, y: 20, rotation: 90 })
+  })
+})
+
 describe('addObject / removeObject', () => {
   it('ajoute avec le prochain identifiant', () => {
     const next = addObject(emptyModel(), 'lit', { x: 30, y: 40 })

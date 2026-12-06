@@ -210,11 +210,16 @@ export function addObject(model: PlanModel, type: ObjectType, p: Point, rotation
   return { ...model, nextId: model.nextId + 1, objects: [...model.objects, obj] }
 }
 
+/** Ramène un angle en degrés entre 0 (inclus) et 360 (exclu). */
+function normalizeAngle(deg: number): number {
+  return ((deg % 360) + 360) % 360
+}
+
 export function rotateObject(model: PlanModel, objectId: number): PlanModel {
   return {
     ...model,
     objects: model.objects.map((o) =>
-      o.id === objectId ? { ...o, rotation: ((o.rotation + 90) % 360) as Rotation } : o,
+      o.id === objectId ? { ...o, rotation: normalizeAngle(o.rotation + 90) } : o,
     ),
   }
 }
@@ -247,21 +252,31 @@ export function objectAt(p: Point, objects: ModelObject[], plan: PlanSize, radiu
 const SIZE_MIN = 0.2
 const SIZE_MAX = 8
 
-/** Change la taille (largeur, profondeur ou hauteur, en mètres) d'un objet ; chaque valeur est bornée entre 0,2 et 8 m. */
-export function updateObject(model: PlanModel, objectId: number, patch: { size?: ModelObject['size'] }): PlanModel {
+/** Modifie la position, l'angle (degrés, libre) ou la taille (mètres, chaque valeur bornée entre 0,2 et 8 m) d'un objet. */
+export function updateObject(
+  model: PlanModel,
+  objectId: number,
+  patch: Partial<Pick<ModelObject, 'x' | 'y' | 'rotation' | 'size'>>,
+): PlanModel {
   if (!model.objects.some((o) => o.id === objectId)) return model
   const clamp = (v: number | undefined) => (v === undefined ? undefined : Math.min(SIZE_MAX, Math.max(SIZE_MIN, v)))
   return {
     ...model,
     objects: model.objects.map((o) => {
       if (o.id !== objectId) return o
-      if (!patch.size) return o
-      const merged = { ...o.size, ...patch.size }
-      const size: NonNullable<ModelObject['size']> = {}
-      if (merged.w !== undefined) size.w = clamp(merged.w)
-      if (merged.d !== undefined) size.d = clamp(merged.d)
-      if (merged.h !== undefined) size.h = clamp(merged.h)
-      return { ...o, size }
+      const next: ModelObject = { ...o }
+      if (patch.x !== undefined) next.x = patch.x
+      if (patch.y !== undefined) next.y = patch.y
+      if (patch.rotation !== undefined) next.rotation = normalizeAngle(patch.rotation)
+      if (patch.size) {
+        const merged = { ...o.size, ...patch.size }
+        const size: NonNullable<ModelObject['size']> = {}
+        if (merged.w !== undefined) size.w = clamp(merged.w)
+        if (merged.d !== undefined) size.d = clamp(merged.d)
+        if (merged.h !== undefined) size.h = clamp(merged.h)
+        next.size = size
+      }
+      return next
     }),
   }
 }

@@ -68,7 +68,8 @@ export interface Opening {
   kind: OpeningKind
 }
 
-export type Rotation = 0 | 90 | 180 | 270
+/** Angle en degrés (0–360) ; les anciennes valeurs 0, 90, 180 et 270 restent valides. */
+export type Rotation = number
 
 export interface ModelObject {
   id: number
