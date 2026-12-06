@@ -107,5 +107,7 @@ export function addWall(model: PlanModel, a: Point, b: Point, kind: WallKind, pl
 }
 
 export function removeWall(model: PlanModel, wallId: number): PlanModel {
-  return { ...model, walls: model.walls.filter((w) => w.id !== wallId) }
+  const next = { ...model, walls: model.walls.filter((w) => w.id !== wallId) }
+  // les portes et fenêtres d'un mur disparaissent avec lui
+  return model.openings ? { ...next, openings: model.openings.filter((o) => o.wallId !== wallId) } : next
 }

@@ -56,6 +56,18 @@ export type ObjectType =
   | 'lampe'
   | 'plante'
 
+export type OpeningKind = 'porte' | 'fenetre'
+
+/** Porte ou fenêtre percée dans un mur : `t` (0–1) est la position du centre le long du mur. */
+export interface Opening {
+  id: number
+  wallId: number
+  t: number
+  /** Largeur en mètres */
+  width: number
+  kind: OpeningKind
+}
+
 export type Rotation = 0 | 90 | 180 | 270
 
 export interface ModelObject {
@@ -76,6 +88,8 @@ export interface PlanModel {
   walls: Wall[]
   rooms: Room[]
   objects: ModelObject[]
+  /** Portes et fenêtres (absent des anciennes maquettes) */
+  openings?: Opening[]
 }
 
 export const DEFAULT_WIDTH_METERS = 12

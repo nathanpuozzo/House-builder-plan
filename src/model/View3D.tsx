@@ -4,7 +4,8 @@ import { STATUS_COLOR } from '../status'
 import type { TaskWithStatus } from '../useTasks'
 import { useBackButton } from '../backButton'
 import { useBlobUrl } from '../useBlobUrl'
-import { cameraOffset, clampZoom3d, floorColor, frontWallScale, hasWebGL, metersPerPixel, nearestPoint, panTarget, pinPosition, STYLE, toWorld, wallBoxes } from './scene3d'
+import { cameraOffset, clampZoom3d, floorColor, frontWallScale, hasWebGL, metersPerPixel, nearestPoint, panTarget, pinPosition, STYLE, toWorld } from './scene3d'
+import { wallPieces } from './openings'
 import { objectBoxes, OBJECT_SPECS } from './objects'
 import { itemOpacity, roomOfPoint, wallTouchesRoom } from './rooms'
 import { DEFAULT_LEGEND, loadLegend, saveLegend, type LegendSettings } from './legend'
@@ -134,20 +135,28 @@ export function View3D({
       // Murs
       const wallGeometries: import('three').BoxGeometry[] = []
       const wallMaterials: import('three').MeshLambertMaterial[] = []
-      const wallItems: { material: import('three').MeshLambertMaterial; wall: Wall; mesh: import('three').Mesh; baseY: number }[] = []
-      const boxes = wallBoxes(plan, model)
-      for (const [index, box] of boxes.entries()) {
-        const geometry = new THREE.BoxGeometry(box.sx, box.sy, box.sz)
-        const material = new THREE.MeshLambertMaterial({ color: box.color })
-        const mesh = new THREE.Mesh(geometry, material)
-        mesh.position.set(box.cx, box.cy, box.cz)
-        mesh.rotation.y = box.rotY
-        mesh.castShadow = true
-        mesh.receiveShadow = true
-        scene.add(mesh)
-        wallGeometries.push(geometry)
+      const wallItems: {
+        material: import('three').MeshLambertMaterial
+        wall: Wall
+        parts: { mesh: import('three').Mesh; baseY: number }[]
+      }[] = []
+      for (const wall of model.walls) {
+        // un mur = plusieurs pièces quand il a des portes ou fenêtres ; elles partagent un matériau
+        const pieces = wallPieces(wall, model.openings ?? [], plan, model)
+        const material = new THREE.MeshLambertMaterial({ color: pieces[0].color })
         wallMaterials.push(material)
-        wallItems.push({ material, wall: model.walls[index], mesh, baseY: box.cy })
+        const parts = pieces.map((box) => {
+          const geometry = new THREE.BoxGeometry(box.sx, box.sy, box.sz)
+          const mesh = new THREE.Mesh(geometry, material)
+          mesh.position.set(box.cx, box.cy, box.cz)
+          mesh.rotation.y = box.rotY
+          mesh.castShadow = true
+          mesh.receiveShadow = true
+          scene.add(mesh)
+          wallGeometries.push(geometry)
+          return { mesh, baseY: box.cy }
+        })
+        wallItems.push({ material, wall, parts })
       }
 
       // Sols colorés des pièces, juste au-dessus du sol du plan
@@ -325,8 +334,10 @@ export function View3D({
         if (disposed) return
         for (const item of wallItems) {
           const scale = lowerFront ? frontWallScale(item.wall, plan, model, yaw) : 1
-          item.mesh.scale.y = scale
-          item.mesh.position.y = item.baseY * scale
+          for (const part of item.parts) {
+            part.mesh.scale.y = scale
+            part.mesh.position.y = part.baseY * scale
+          }
         }
         const offset = cameraOffset(yaw, 100)
         camera.position.set(target.x + offset.x, offset.y, target.z + offset.z)
