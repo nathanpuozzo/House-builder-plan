@@ -4,7 +4,7 @@ import { STATUS_COLOR } from '../status'
 import type { TaskWithStatus } from '../useTasks'
 import { useBackButton } from '../backButton'
 import { useBlobUrl } from '../useBlobUrl'
-import { cameraOffset, clampZoom3d, hasWebGL, metersPerPixel, nearestPoint, panTarget, pinPosition, toWorld, wallBoxes } from './scene3d'
+import { cameraOffset, clampZoom3d, frontWallScale, hasWebGL, metersPerPixel, nearestPoint, panTarget, pinPosition, toWorld, wallBoxes } from './scene3d'
 import { objectBoxes, OBJECT_SPECS } from './objects'
 import { itemOpacity, roomOfPoint, ROOM_PRESETS, wallTouchesRoom } from './rooms'
 import { DEFAULT_LEGEND, loadLegend, saveLegend, type LegendSettings } from './legend'
@@ -24,6 +24,7 @@ interface Controls {
   setPins: (tasks: TaskWithStatus[]) => void
   setLabelsVisible: (visible: boolean) => void
   setPinsVisible: (visible: boolean) => void
+  setLowerFrontWalls: (lower: boolean) => void
 }
 
 const ACCENT = '#fbbf24'
@@ -113,7 +114,7 @@ export function View3D({
       // Murs
       const wallGeometries: import('three').BoxGeometry[] = []
       const wallMaterials: import('three').MeshLambertMaterial[] = []
-      const wallItems: { material: import('three').MeshLambertMaterial; wall: Wall }[] = []
+      const wallItems: { material: import('three').MeshLambertMaterial; wall: Wall; mesh: import('three').Mesh; baseY: number }[] = []
       const boxes = wallBoxes(plan, model)
       for (const [index, box] of boxes.entries()) {
         const geometry = new THREE.BoxGeometry(box.sx, box.sy, box.sz)
@@ -124,7 +125,7 @@ export function View3D({
         scene.add(mesh)
         wallGeometries.push(geometry)
         wallMaterials.push(material)
-        wallItems.push({ material, wall: model.walls[index] })
+        wallItems.push({ material, wall: model.walls[index], mesh, baseY: box.cy })
       }
 
       // Sols colorés des pièces, juste au-dessus du sol du plan
@@ -293,9 +294,15 @@ export function View3D({
         for (const item of pinItems) item.sphere.scale.setScalar(halfHeight * 0.03) // bille de taille constante à l'écran
       }
 
+      let lowerFront = legendRef.current.lowerFrontWalls
       function renderNow() {
         pending = false
         if (disposed) return
+        for (const item of wallItems) {
+          const scale = lowerFront ? frontWallScale(item.wall, plan, model, yaw) : 1
+          item.mesh.scale.y = scale
+          item.mesh.position.y = item.baseY * scale
+        }
         const offset = cameraOffset(yaw, 100)
         camera.position.set(target.x + offset.x, offset.y, target.z + offset.z)
         camera.lookAt(target.x, 0, target.z)
@@ -328,6 +335,10 @@ export function View3D({
         setPins,
         setLabelsVisible: (visible) => {
           for (const l of labels) l.sprite.visible = visible
+          requestRender()
+        },
+        setLowerFrontWalls: (lower) => {
+          lowerFront = lower
           requestRender()
         },
         setPinsVisible: (visible) => {
@@ -448,6 +459,7 @@ export function View3D({
     legendRef.current = legend
     controls.current?.setLabelsVisible(legend.objectNames)
     controls.current?.setPinsVisible(legend.taskPins)
+    controls.current?.setLowerFrontWalls(legend.lowerFrontWalls)
   }, [legend])
 
   function toggleLegend(key: keyof LegendSettings) {

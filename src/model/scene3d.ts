@@ -123,3 +123,31 @@ export function nearestPoint(points: Point[], tx: number, ty: number, radiusPx: 
   })
   return best
 }
+
+/** Hauteur (m) d'un mur de devant abaissé : on voit toujours son épaisseur, mais plus rien derrière. */
+export const LOWERED_WALL_HEIGHT = 0.15
+
+/**
+ * 1 si le mur reste entier, sinon le rapport de hauteur d'un mur « de devant » abaissé : mur du côté de la caméra
+ * (au-delà du quart de la profondeur de la maison) dont la face regarde la caméra (à moins de 60°).
+ */
+export function frontWallScale(wall: Wall, plan: PlanSize, model: PlanModel, yaw: number): number {
+  if (model.walls.length === 0) return 1
+  const toward = { x: Math.sin(yaw), z: Math.cos(yaw) } // direction horizontale vers la caméra
+  const points = model.walls.flatMap((w) => [
+    toWorld({ x: w.x1, y: w.y1 }, plan, model.widthMeters),
+    toWorld({ x: w.x2, y: w.y2 }, plan, model.widthMeters),
+  ])
+  const mid = {
+    x: (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2,
+    z: (Math.min(...points.map((p) => p.z)) + Math.max(...points.map((p) => p.z))) / 2,
+  }
+  const depth = Math.max(...points.map((p) => Math.abs((p.x - mid.x) * toward.x + (p.z - mid.z) * toward.z)))
+  const a = toWorld({ x: wall.x1, y: wall.y1 }, plan, model.widthMeters)
+  const b = toWorld({ x: wall.x2, y: wall.y2 }, plan, model.widthMeters)
+  const length = Math.hypot(b.x - a.x, b.z - a.z)
+  if (length === 0) return 1
+  const along = ((a.x + b.x) / 2 - mid.x) * toward.x + ((a.z + b.z) / 2 - mid.z) * toward.z
+  const facing = Math.abs(((b.z - a.z) / length) * -toward.x + ((b.x - a.x) / length) * toward.z)
+  return along > 0.25 * depth && facing > 0.5 ? LOWERED_WALL_HEIGHT / model.wallHeightMeters : 1
+}

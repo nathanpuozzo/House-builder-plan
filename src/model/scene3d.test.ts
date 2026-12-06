@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   cameraOffset,
   clampZoom3d,
+  frontWallScale,
+  LOWERED_WALL_HEIGHT,
   hasWebGL,
   ISO_ELEVATION,
   metersPerPixel,
@@ -136,5 +138,39 @@ describe('nearestPoint', () => {
   })
   it('renvoie -1 quand rien n’est dans le rayon', () => {
     expect(nearestPoint(pts, 200, 300, 32)).toBe(-1)
+  })
+})
+
+describe('frontWallScale', () => {
+  // maison rectangulaire de 6 m × 3 m (plan 1000×500 px pour 10 m)
+  const house = {
+    ...model,
+    walls: [
+      { id: 1, x1: 20, y1: 20, x2: 80, y2: 20, kind: 'mur' as const }, // haut (z = 1 m)
+      { id: 2, x1: 20, y1: 80, x2: 80, y2: 80, kind: 'mur' as const }, // bas (z = 4 m)
+      { id: 3, x1: 20, y1: 20, x2: 20, y2: 80, kind: 'mur' as const }, // gauche
+      { id: 4, x1: 80, y1: 20, x2: 80, y2: 80, kind: 'mur' as const }, // droite
+    ],
+  }
+  const lowered = LOWERED_WALL_HEIGHT / house.wallHeightMeters
+
+  it('caméra côté bas du plan (yaw 0) : le mur du bas est abaissé, celui du haut reste entier', () => {
+    expect(frontWallScale(house.walls[1], plan, house, 0)).toBeCloseTo(lowered)
+    expect(frontWallScale(house.walls[0], plan, house, 0)).toBe(1)
+  })
+
+  it('caméra de l’autre côté (yaw π) : c’est le mur du haut qui est abaissé', () => {
+    expect(frontWallScale(house.walls[0], plan, house, Math.PI)).toBeCloseTo(lowered)
+    expect(frontWallScale(house.walls[1], plan, house, Math.PI)).toBe(1)
+  })
+
+  it('un mur vu de profil reste entier', () => {
+    expect(frontWallScale(house.walls[2], plan, house, 0)).toBe(1)
+    expect(frontWallScale(house.walls[3], plan, house, 0)).toBe(1)
+  })
+
+  it('une cloison au milieu de la maison reste entière', () => {
+    const middle = { id: 5, x1: 20, y1: 50, x2: 80, y2: 50, kind: 'cloison' as const }
+    expect(frontWallScale(middle, plan, house, 0)).toBe(1)
   })
 })
