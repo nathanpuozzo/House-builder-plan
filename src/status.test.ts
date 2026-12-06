@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { statusOf } from './status'
+import { nextStep, statusOf } from './status'
 import { clampZoom, screenToPercent, percentToScreen, zoomAt, hitPin, PIN_SIZE } from './zoom'
 
 describe('statusOf', () => {
@@ -63,5 +63,21 @@ describe('zoom et position en %', () => {
 
   it('un toucher en dehors du plan ne crée rien', () => {
     expect(screenToPercent({ x: 50, y: 50, k: 1 }, 200, 100, 10, 10)).toBeNull()
+  })
+})
+
+describe('nextStep', () => {
+  it('renvoie la première étape non cochée', () => {
+    const steps = [
+      { id: 1, done: true },
+      { id: 2, done: false },
+      { id: 3, done: false },
+    ]
+    expect(nextStep(steps)?.id).toBe(2)
+  })
+
+  it('renvoie undefined quand tout est coché ou qu’il n’y a pas d’étape', () => {
+    expect(nextStep([{ done: true }])).toBeUndefined()
+    expect(nextStep([])).toBeUndefined()
   })
 })

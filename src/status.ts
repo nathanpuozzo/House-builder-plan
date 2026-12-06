@@ -31,3 +31,8 @@ export function statusOf(steps: { done: boolean }[], manualDone = false): Status
   if (doneCount === 0) return 'todo'
   return doneCount === steps.length ? 'done' : 'doing'
 }
+
+/** Prochaine étape à faire : la première qui n'est pas cochée. */
+export function nextStep<T extends { done: boolean }>(steps: T[]): T | undefined {
+  return steps.find((s) => !s.done)
+}

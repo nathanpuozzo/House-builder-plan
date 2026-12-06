@@ -41,12 +41,15 @@ export function View3D({
   plan,
   tasks,
   onOpenTask,
+  sheetOpen = false,
   onClose,
   onEditModel,
 }: {
   plan: Plan
   tasks: TaskWithStatus[]
   onOpenTask: (task: Task) => void
+  /** Une fiche de tâche est ouverte sous la 3D : on libère de la place. */
+  sheetOpen?: boolean
   onClose: () => void
   onEditModel: () => void
 }) {
@@ -562,12 +565,14 @@ export function View3D({
             </div>
           )}
           <div ref={area} className="view3d-area" />
-          <p className="viewer-hint">1 doigt : tourner · 2 doigts : déplacer · pincer : zoom</p>
+          {!sheetOpen && <p className="viewer-hint">1 doigt : tourner · 2 doigts : déplacer · pincer : zoom</p>}
+          {!sheetOpen && (
           <div className="viewer-bar view3d-bar">
             <button className="btn" onClick={() => controls.current?.turn(-TURN_STEP)}>◀ Tourner</button>
             <button className="btn" onClick={() => controls.current?.reset()}>Recentrer</button>
             <button className="btn" onClick={() => controls.current?.turn(TURN_STEP)}>Tourner ▶</button>
           </div>
+          )}
         </>
       )}
     </>

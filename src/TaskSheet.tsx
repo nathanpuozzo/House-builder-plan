@@ -5,7 +5,7 @@ import { resizeImage } from './images'
 import { useBackButton } from './backButton'
 import { confirmDialog } from './confirmDialog'
 import { PhotoSection, type PhotoRow } from './PhotoSection'
-import { STATUS_ICON, STATUS_LABEL, statusOf } from './status'
+import { nextStep, STATUS_ICON, STATUS_LABEL, statusOf } from './status'
 
 const SUGGESTIONS = ['Peinture', 'Électricité', 'Plomberie', 'Menuiserie', 'Jardin', 'Réparation']
 
@@ -29,6 +29,11 @@ function StepList({
   onRemove: (key: number) => void
 }) {
   const [text, setText] = useState('')
+  const [open, setOpen] = useState(false)
+  const next = nextStep(rows)
+  // Replié : seulement la prochaine étape. Déplié (ou aucune étape) : toute la liste et la saisie.
+  const expanded = open || rows.length === 0
+  const shown = expanded ? rows : next ? [next] : []
 
   function add() {
     const t = text.trim()
@@ -43,7 +48,8 @@ function StepList({
       {rows.length === 0 && (
         <p className="muted small">Ajoutez vos étapes une par une. Cochez-les au fur et à mesure.</p>
       )}
-      {rows.map((r) => (
+      {!expanded && !next && <p className="muted small">✓ Toutes les étapes sont terminées</p>}
+      {shown.map((r) => (
         <div key={r.key} className={'step' + (r.done ? ' done' : '')}>
           <button
             className="check"
@@ -58,6 +64,12 @@ function StepList({
           <button className="step-x" aria-label={`Supprimer l'étape ${r.text}`} onClick={() => onRemove(r.key)}>✕</button>
         </div>
       ))}
+      {rows.length > 0 && (
+        <button className="link-toggle" onClick={() => setOpen(!open)}>
+          {open ? '▴ Réduire' : `▾ Toutes les étapes (${rows.length})`}
+        </button>
+      )}
+      {expanded && (
       <div className="add-step">
         <input
           type="text"
@@ -68,6 +80,7 @@ function StepList({
         />
         <button className="btn primary icon" disabled={!text.trim()} onClick={add} aria-label="Ajouter l'étape">＋</button>
       </div>
+      )}
     </section>
   )
 }
@@ -86,6 +99,8 @@ export function TaskSheet({
   const [title, setTitle] = useState(existing?.title ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
   const [manualDone, setManualDone] = useState(existing?.doneManually ?? false)
+  const [typeOpen, setTypeOpen] = useState(false)
+  const [descOpen, setDescOpen] = useState(false)
 
   // Étapes locales (nouvelle tâche) ou lues dans la base (tâche existante, enregistrées tout de suite)
   const [local, setLocal] = useState<Row[]>([])
@@ -195,18 +210,33 @@ export function TaskSheet({
         <h2>{draft.kind === 'new' ? 'Nouvelle tâche' : 'Tâche'}</h2>
         <span className={'badge ' + status}>{STATUS_ICON[status]} {STATUS_LABEL[status]}</span>
       </div>
-      <div className="chips">
-        {SUGGESTIONS.map((s) => (
-          <button key={s} className={'chip' + (title === s ? ' active' : '')} onClick={() => setTitle(s)}>
-            {s}
-          </button>
-        ))}
-      </div>
+      {typeOpen ? (
+        <div className="chips">
+          {SUGGESTIONS.map((s) => (
+            <button
+              key={s}
+              className={'chip' + (title === s ? ' active' : '')}
+              onClick={() => {
+                setTitle(s)
+                setTypeOpen(false)
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button className="link-toggle" onClick={() => setTypeOpen(true)}>
+          {SUGGESTIONS.includes(title) ? `Type : ${title} ▾` : 'Choisir un type de travail ▾'}
+        </button>
+      )}
       <input type="text" placeholder="Titre (ex. Repeindre le mur)" value={title} onChange={(e) => setTitle(e.target.value)} />
       <textarea
         placeholder="Description du travail (facultatif)"
-        rows={3}
+        rows={descOpen ? 4 : 1}
         value={description}
+        onFocus={() => setDescOpen(true)}
+        onBlur={() => setDescOpen(false)}
         onChange={(e) => setDescription(e.target.value)}
       />
       <StepList rows={rows} onToggle={toggle} onAdd={addStep} onRemove={removeStep} />

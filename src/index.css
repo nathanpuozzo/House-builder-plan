@@ -303,7 +303,7 @@ input[type='text'] {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: 75dvh;
+  max-height: 48dvh;
   overflow-y: auto;
   border-radius: 18px 18px 0 0;
 }
@@ -813,4 +813,18 @@ body {
   padding-left: 10px;
   padding-right: 10px;
   font-size: 16px;
+}
+
+/* Fiche compacte : boutons de repli (type de travail, étapes) */
+.link-toggle {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 2px solid var(--orange);
+  border-radius: 22px;
+  background: #fff;
+  color: var(--orange-dark);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }

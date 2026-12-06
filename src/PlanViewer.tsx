@@ -89,6 +89,7 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
           plan={plan}
           tasks={tasks}
           onOpenTask={(task) => setDraft({ kind: 'edit', task })}
+          sheetOpen={draft !== undefined}
           onClose={() => setMode('plan')}
           onEditModel={() => setMode('editor')}
         />
