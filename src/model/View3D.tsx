@@ -26,6 +26,7 @@ interface Controls {
   setLabelsVisible: (visible: boolean) => void
   setPinsVisible: (visible: boolean) => void
   setLowerFrontWalls: (lower: boolean) => void
+  setSelectedPin: (taskId: number | undefined) => void
 }
 
 const ACCENT = '#fbbf24'
@@ -42,6 +43,7 @@ export function View3D({
   tasks,
   onOpenTask,
   sheetOpen = false,
+  selectedTaskId,
   onClose,
   onEditModel,
 }: {
@@ -50,6 +52,8 @@ export function View3D({
   onOpenTask: (task: Task) => void
   /** Une fiche de tâche est ouverte sous la 3D : on libère de la place. */
   sheetOpen?: boolean
+  /** Tâche dont la fiche est ouverte : son épingle est mise en évidence. */
+  selectedTaskId?: number
   onClose: () => void
   onEditModel: () => void
 }) {
@@ -73,6 +77,7 @@ export function View3D({
   const [legend, setLegend] = useState<LegendSettings>(() => loadLegend())
   const [legendOpen, setLegendOpen] = useState(false)
   const legendRef = useRef<LegendSettings>(DEFAULT_LEGEND)
+  const selectedTaskRef = useRef<number | undefined>(undefined)
   const selectedRoom = model.rooms.find((r) => r.id === selectedId)
   const selectedRef = useRef<Room | undefined>(undefined)
 
@@ -234,9 +239,11 @@ export function View3D({
       // Épingles de tâches : une bille colorée au-dessus des murs + un trait jusqu'au sol
       const pinSphere = new THREE.SphereGeometry(1, 16, 12)
       let pinsVisible = legendRef.current.taskPins
+      let selectedPin: number | undefined = selectedTaskRef.current
       let pinItems: {
         task: Task
         sphere: import('three').Mesh
+        halo: import('three').Mesh
         line: import('three').Line
         lineGeometry: import('three').BufferGeometry
         materials: import('three').Material[]
@@ -244,6 +251,7 @@ export function View3D({
       function clearPins() {
         for (const item of pinItems) {
           scene.remove(item.sphere)
+          scene.remove(item.halo)
           scene.remove(item.line)
           item.lineGeometry.dispose()
           item.materials.forEach((m) => m.dispose())
@@ -264,12 +272,17 @@ export function View3D({
             new THREE.Vector3(pos.x, 0, pos.z),
             new THREE.Vector3(pos.x, pos.y, pos.z),
           ])
+          const haloMaterial = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.75, depthTest: false })
+          const halo = new THREE.Mesh(pinSphere, haloMaterial)
+          halo.position.copy(sphere.position)
+          halo.renderOrder = 4
           const lineMaterial = new THREE.LineBasicMaterial({ color })
           const line = new THREE.Line(lineGeometry, lineMaterial)
           line.visible = pinsVisible
           scene.add(sphere)
+          scene.add(halo)
           scene.add(line)
-          pinItems.push({ task, sphere, line, lineGeometry, materials: [sphereMaterial, lineMaterial] })
+          pinItems.push({ task, sphere, halo, line, lineGeometry, materials: [sphereMaterial, haloMaterial, lineMaterial] })
         }
         updateProjection()
         requestRender()
@@ -328,7 +341,13 @@ export function View3D({
         // Étiquettes : taille constante à l'écran quel que soit le zoom
         const labelHeight = halfHeight * 0.09
         for (const l of labels) l.sprite.scale.set(labelHeight * l.aspect, labelHeight, 1)
-        for (const item of pinItems) item.sphere.scale.setScalar(halfHeight * 0.03) // bille de taille constante à l'écran
+        for (const item of pinItems) {
+          // bille de taille constante à l'écran ; l'épingle choisie est plus grosse, avec un halo doré
+          const chosen = item.task.id === selectedPin
+          item.sphere.scale.setScalar(halfHeight * (chosen ? 0.045 : 0.03))
+          item.halo.scale.setScalar(halfHeight * 0.068)
+          item.halo.visible = chosen && pinsVisible
+        }
       }
 
       let lowerFront = legendRef.current.lowerFrontWalls
@@ -380,11 +399,17 @@ export function View3D({
           lowerFront = lower
           requestRender()
         },
+        setSelectedPin: (taskId) => {
+          selectedPin = taskId
+          updateProjection()
+          requestRender()
+        },
         setPinsVisible: (visible) => {
           pinsVisible = visible
           for (const item of pinItems) {
             item.sphere.visible = visible
             item.line.visible = visible
+            item.halo.visible = visible && item.task.id === selectedPin
           }
           requestRender()
         },
@@ -493,6 +518,11 @@ export function View3D({
     // La scène est reconstruite quand le plan, son image ou sa maquette changent
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan.id, plan.model, url, webgl, hasWalls])
+
+  useEffect(() => {
+    selectedTaskRef.current = selectedTaskId
+    controls.current?.setSelectedPin(selectedTaskId)
+  }, [selectedTaskId])
 
   useEffect(() => {
     legendRef.current = legend

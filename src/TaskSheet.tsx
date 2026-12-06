@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { liveQuery } from 'dexie'
 import { db, deleteTask, type Photo, type Step, type Task } from './db'
 import { resizeImage } from './images'
@@ -100,7 +100,14 @@ export function TaskSheet({
   const [description, setDescription] = useState(existing?.description ?? '')
   const [manualDone, setManualDone] = useState(existing?.doneManually ?? false)
   const [typeOpen, setTypeOpen] = useState(false)
-  const [descOpen, setDescOpen] = useState(false)
+  const descRef = useRef<HTMLTextAreaElement>(null)
+  // la description s'agrandit pour montrer tout son texte
+  useLayoutEffect(() => {
+    const el = descRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [description])
 
   // Étapes locales (nouvelle tâche) ou lues dans la base (tâche existante, enregistrées tout de suite)
   const [local, setLocal] = useState<Row[]>([])
@@ -208,9 +215,12 @@ export function TaskSheet({
     <div className="sheet">
       <div className="sheet-head">
         <h2>{draft.kind === 'new' ? 'Nouvelle tâche' : 'Tâche'}</h2>
+        <button className="link-toggle small" onClick={() => setTypeOpen(!typeOpen)}>
+          {SUGGESTIONS.includes(title) ? title : 'Type'} {typeOpen ? '▴' : '▾'}
+        </button>
         <span className={'badge ' + status}>{STATUS_ICON[status]} {STATUS_LABEL[status]}</span>
       </div>
-      {typeOpen ? (
+      {typeOpen && (
         <div className="chips">
           {SUGGESTIONS.map((s) => (
             <button
@@ -225,18 +235,13 @@ export function TaskSheet({
             </button>
           ))}
         </div>
-      ) : (
-        <button className="link-toggle" onClick={() => setTypeOpen(true)}>
-          {SUGGESTIONS.includes(title) ? `Type : ${title} ▾` : 'Choisir un type de travail ▾'}
-        </button>
       )}
       <input type="text" placeholder="Titre (ex. Repeindre le mur)" value={title} onChange={(e) => setTitle(e.target.value)} />
       <textarea
         placeholder="Description du travail (facultatif)"
-        rows={descOpen ? 4 : 1}
+        ref={descRef}
+        rows={1}
         value={description}
-        onFocus={() => setDescOpen(true)}
-        onBlur={() => setDescOpen(false)}
         onChange={(e) => setDescription(e.target.value)}
       />
       <StepList rows={rows} onToggle={toggle} onAdd={addStep} onRemove={removeStep} />

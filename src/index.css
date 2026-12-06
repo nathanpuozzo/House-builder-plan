@@ -828,3 +828,35 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
+
+.link-toggle.small {
+  min-height: 36px;
+  padding: 2px 12px;
+  font-size: 16px;
+  align-self: center;
+  margin-left: auto;
+}
+
+.sheet textarea {
+  resize: none;
+  overflow-y: auto;
+  min-height: 48px;
+  max-height: 40dvh;
+}
+
+/* Cases à cocher des étapes : plus petites dans la fiche */
+.step .check {
+  width: 38px;
+  height: 38px;
+  border-width: 2px;
+  border-radius: 10px;
+  font-size: 22px;
+}
+
+.step {
+  min-height: 50px;
+}
+
+.sheet > * {
+  flex-shrink: 0;
+}
