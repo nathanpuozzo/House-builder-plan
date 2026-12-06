@@ -752,3 +752,36 @@ body {
   text-shadow: 0 0 3px #000;
   white-space: nowrap;
 }
+
+.legend-panel {
+  position: absolute;
+  top: 70px;
+  right: 10px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 2px solid var(--accent, #d97706);
+  border-radius: 14px;
+  padding: 6px 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font-size: 18px;
+}
+
+.legend-row input {
+  width: 26px;
+  height: 26px;
+}
+
+.viewer-bar .btn {
+  white-space: nowrap;
+  padding-left: 12px;
+  padding-right: 12px;
+}

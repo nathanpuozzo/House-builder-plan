@@ -7,6 +7,7 @@ import { useBlobUrl } from '../useBlobUrl'
 import { cameraOffset, clampZoom3d, hasWebGL, metersPerPixel, nearestPoint, panTarget, pinPosition, toWorld, wallBoxes } from './scene3d'
 import { objectBoxes, OBJECT_SPECS } from './objects'
 import { itemOpacity, roomOfPoint, ROOM_PRESETS, wallTouchesRoom } from './rooms'
+import { DEFAULT_LEGEND, loadLegend, saveLegend, type LegendSettings } from './legend'
 import { emptyModel, type ModelObject, type Room, type Wall } from './types'
 
 const START_YAW = Math.PI / 4
@@ -21,6 +22,8 @@ interface Controls {
   select: (room: Room | undefined) => void
   /** Remplace les épingles de tâches affichées. */
   setPins: (tasks: TaskWithStatus[]) => void
+  setLabelsVisible: (visible: boolean) => void
+  setPinsVisible: (visible: boolean) => void
 }
 
 const ACCENT = '#fbbf24'
@@ -61,6 +64,9 @@ export function View3D({
   const area = useRef<HTMLDivElement>(null)
   const controls = useRef<Controls | undefined>(undefined)
   const [selectedId, setSelectedId] = useState<number | undefined>(undefined)
+  const [legend, setLegend] = useState<LegendSettings>(() => loadLegend())
+  const [legendOpen, setLegendOpen] = useState(false)
+  const legendRef = useRef<LegendSettings>(DEFAULT_LEGEND)
   const selectedRoom = model.rooms.find((r) => r.id === selectedId)
   const selectedRef = useRef<Room | undefined>(undefined)
 
@@ -189,6 +195,7 @@ export function View3D({
 
       // Épingles de tâches : une bille colorée au-dessus des murs + un trait jusqu'au sol
       const pinSphere = new THREE.SphereGeometry(1, 16, 12)
+      let pinsVisible = legendRef.current.taskPins
       let pinItems: {
         task: Task
         sphere: import('three').Mesh
@@ -214,12 +221,14 @@ export function View3D({
           const sphere = new THREE.Mesh(pinSphere, sphereMaterial)
           sphere.position.set(pos.x, pos.y, pos.z)
           sphere.renderOrder = 5
+          sphere.visible = pinsVisible
           const lineGeometry = new THREE.BufferGeometry().setFromPoints([
             new THREE.Vector3(pos.x, 0, pos.z),
             new THREE.Vector3(pos.x, pos.y, pos.z),
           ])
           const lineMaterial = new THREE.LineBasicMaterial({ color })
           const line = new THREE.Line(lineGeometry, lineMaterial)
+          line.visible = pinsVisible
           scene.add(sphere)
           scene.add(line)
           pinItems.push({ task, sphere, line, lineGeometry, materials: [sphereMaterial, lineMaterial] })
@@ -317,7 +326,20 @@ export function View3D({
         },
         select: applySelection,
         setPins,
+        setLabelsVisible: (visible) => {
+          for (const l of labels) l.sprite.visible = visible
+          requestRender()
+        },
+        setPinsVisible: (visible) => {
+          pinsVisible = visible
+          for (const item of pinItems) {
+            item.sphere.visible = visible
+            item.line.visible = visible
+          }
+          requestRender()
+        },
       }
+      for (const l of labels) l.sprite.visible = legendRef.current.objectNames
       applySelection(selectedRef.current)
       setPins(tasksRef.current)
 
@@ -423,6 +445,18 @@ export function View3D({
   }, [plan.id, plan.model, url, webgl, hasWalls])
 
   useEffect(() => {
+    legendRef.current = legend
+    controls.current?.setLabelsVisible(legend.objectNames)
+    controls.current?.setPinsVisible(legend.taskPins)
+  }, [legend])
+
+  function toggleLegend(key: keyof LegendSettings) {
+    const next = { ...legend, [key]: !legend[key] }
+    setLegend(next)
+    saveLegend(next)
+  }
+
+  useEffect(() => {
     selectedRef.current = selectedRoom
     controls.current?.select(selectedRoom)
   }, [selectedRoom])
@@ -432,7 +466,28 @@ export function View3D({
       <div className="viewer-bar">
         <button className="btn" onClick={onClose}>← Retour</button>
         <strong className="viewer-title">Vue 3D</strong>
+        {webgl && hasWalls && (
+          <button className={'btn' + (legendOpen ? ' primary' : '')} onClick={() => setLegendOpen(!legendOpen)}>
+            Légende
+          </button>
+        )}
       </div>
+      {legendOpen && webgl && hasWalls && (
+        <div className="legend-panel">
+          {(
+            [
+              ['objectNames', 'Noms des objets'],
+              ['taskPins', 'Épingles de tâches'],
+              ['lowerFrontWalls', 'Murs de devant abaissés'],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="legend-row">
+              <input type="checkbox" checked={legend[key]} onChange={() => toggleLegend(key)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      )}
 
       {!webgl ? (
         <div className="view3d-message">
