@@ -37,16 +37,44 @@ describe('objectBoxes', () => {
     expect(boxes[9].cz).toBeGreaterThan(boxes[0].cz)
   })
 
-  it('une TV est une seule boîte, centrée sur le point', () => {
+  it('une TV = écran large et plat + pied, centrés sur le point', () => {
     const boxes = objectBoxes(obj('tv'), plan, model)
-    expect(boxes).toHaveLength(1)
-    expect(boxes[0].cx).toBeCloseTo(5)
-    expect(boxes[0].cz).toBeCloseTo(2.5)
-    expect(boxes[0].sx).toBeCloseTo(OBJECT_SPECS.tv.w)
+    expect(boxes.length).toBeGreaterThanOrEqual(2)
+    const screen = boxes.find((b) => b.sx === OBJECT_SPECS.tv.w)!
+    expect(screen.cx).toBeCloseTo(5)
+    expect(screen.cz).toBeCloseTo(2.5)
+    expect(screen.sy).toBeGreaterThan(0.3)
+    expect(screen.sz).toBeLessThan(0.1) // écran plat
   })
 
-  it('un canapé = assise + dossier', () => {
-    expect(objectBoxes(obj('canape'), plan, model)).toHaveLength(2)
+  it('un canapé = assise, dossier et accoudoirs', () => {
+    expect(objectBoxes(obj('canape'), plan, model).length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('un lit = cadre, matelas, tête de lit et deux oreillers', () => {
+    expect(objectBoxes(obj('lit'), plan, model).length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('une table basse = plateau + 4 pieds', () => {
+    expect(objectBoxes(obj('table-basse'), plan, model)).toHaveLength(5)
+  })
+
+  it('une étagère = montants, fond et plusieurs tablettes', () => {
+    expect(objectBoxes(obj('etagere'), plan, model).length).toBeGreaterThanOrEqual(7)
+  })
+
+  it('chaque meuble reste dans son empreinte et sous sa hauteur', () => {
+    for (const type of Object.keys(OBJECT_SPECS) as (keyof typeof OBJECT_SPECS)[]) {
+      const spec = OBJECT_SPECS[type]
+      for (const b of objectBoxes(obj(type), plan, model)) {
+        const lx = Math.abs(b.cx - 5) + b.sx / 2
+        const lz = Math.abs(b.cz - 2.5) + b.sz / 2
+        expect(lx, type + ' largeur').toBeLessThanOrEqual(spec.w / 2 + 0.05)
+        expect(lz, type + ' profondeur').toBeLessThanOrEqual(spec.d / 2 + 0.05)
+        expect(b.cy + b.sy / 2, type + ' hauteur').toBeLessThanOrEqual(spec.h + 1e-6)
+        expect(b.cy - b.sy / 2, type + ' sous le sol').toBeGreaterThanOrEqual(-1e-6)
+      }
+    }
   })
 
   it('une rotation de 90° tourne la boîte de -π/2', () => {
@@ -78,8 +106,9 @@ describe('empilement', () => {
 
   it('la boîte de la TV est soulevée de cette hauteur', () => {
     const m = withObjects([at(1, 'commode', 50, 50), at(2, 'tv', 50, 50)])
-    const [box] = objectBoxes(m.objects[1], plan, m)
-    expect(box.cy).toBeCloseTo(OBJECT_SPECS.commode.h + OBJECT_SPECS.tv.h / 2)
+    const boxes = objectBoxes(m.objects[1], plan, m)
+    expect(Math.min(...boxes.map((b) => b.cy - b.sy / 2))).toBeCloseTo(OBJECT_SPECS.commode.h)
+    expect(Math.max(...boxes.map((b) => b.cy + b.sy / 2))).toBeCloseTo(OBJECT_SPECS.commode.h + OBJECT_SPECS.tv.h)
   })
 
   it('une TV hors de la commode reste au sol', () => {

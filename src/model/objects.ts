@@ -66,9 +66,9 @@ export function objectBoxes(obj: ModelObject, plan: PlanSize, model: PlanModel):
 
   /** Boîte décrite dans le repère de l'objet (lx, lz) → repère du monde. */
   const lift = elevationOf(obj, plan, model)
-  const part = (lx: number, lz: number, sx: number, sy: number, sz: number, color = spec.color): Box => ({
+  const part = (lx: number, lz: number, sx: number, sy: number, sz: number, color = spec.color, y0 = 0): Box => ({
     cx: center.x + lx * cos + lz * sin,
-    cy: lift + sy / 2,
+    cy: lift + y0 + sy / 2,
     cz: center.z - lx * sin + lz * cos,
     sx,
     sy,
@@ -84,10 +84,53 @@ export function objectBoxes(obj: ModelObject, plan: PlanSize, model: PlanModel):
         part(0, -spec.d / 2 + (i + 0.5) * stepDepth, spec.w, (spec.h * (i + 1)) / STAIR_STEPS, stepDepth),
       )
     }
-    case 'canape':
+    case 'canape': {
+      const arm = 0.2
       return [
         part(0, 0, spec.w, 0.45, spec.d),
         part(0, -spec.d / 2 + 0.1, spec.w, spec.h, 0.2),
+        part(-spec.w / 2 + arm / 2, 0.1, arm, 0.65, spec.d - 0.2, '#b98a63'),
+        part(spec.w / 2 - arm / 2, 0.1, arm, 0.65, spec.d - 0.2, '#b98a63'),
+      ]
+    }
+    case 'tv':
+      return [
+        part(0, 0, spec.w, spec.h - 0.15, 0.05, '#2b2d33', 0.15),
+        part(0, 0, 0.1, 0.12, 0.05, '#555963', 0.03),
+        part(0, 0, 0.45, 0.03, spec.d * 0.6, '#555963'),
+      ]
+    case 'lit':
+      return [
+        part(0, 0, spec.w, 0.22, spec.d, '#a9774a'),
+        part(0, 0.04, spec.w - 0.1, 0.16, spec.d - 0.1, '#f4efe6', 0.22),
+        part(0, -spec.d / 2 + 0.04, spec.w, spec.h, 0.08, '#8d5f38'),
+        part(-0.5, -spec.d / 2 + 0.4, 0.6, 0.1, 0.35, '#ffffff', 0.38),
+        part(0.5, -spec.d / 2 + 0.4, 0.6, 0.1, 0.35, '#ffffff', 0.38),
+      ]
+    case 'table-basse': {
+      const legW = 0.05
+      const lx = spec.w / 2 - legW / 2 - 0.03
+      const lz = spec.d / 2 - legW / 2 - 0.03
+      const leg = (sx: number, sz: number) => part(sx * lx, sz * lz, legW, spec.h - 0.05, legW, '#7a5a3c')
+      return [part(0, 0, spec.w, 0.05, spec.d, spec.color, spec.h - 0.05), leg(-1, -1), leg(1, -1), leg(-1, 1), leg(1, 1)]
+    }
+    case 'etagere': {
+      const post = 0.03
+      const shelves = [0, 0.45, 0.9, 1.35].map((y) => part(0, 0, spec.w - 2 * post, 0.03, spec.d, spec.color, y))
+      return [
+        part(-spec.w / 2 + post / 2, 0, post, spec.h, spec.d),
+        part(spec.w / 2 - post / 2, 0, post, spec.h, spec.d),
+        part(0, -spec.d / 2 + 0.01, spec.w - 2 * post, spec.h, 0.02, '#a8845c'),
+        ...shelves,
+        part(0, 0, spec.w, 0.03, spec.d, spec.color, spec.h - 0.03),
+      ]
+    }
+    case 'commode':
+    case 'meuble-tv':
+      return [
+        part(0, 0, spec.w - 0.04, spec.h - 0.05, spec.d - 0.02),
+        part(0, 0, spec.w, 0.05, spec.d, '#e6d5b8', spec.h - 0.05),
+        part(0, spec.d / 2 - 0.005, spec.w - 0.1, spec.h - 0.15, 0.012, '#c9b08a', 0.05),
       ]
     default:
       return [part(0, 0, spec.w, spec.h, spec.d)]
