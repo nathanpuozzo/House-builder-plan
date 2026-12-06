@@ -9,6 +9,7 @@ import { confirmDialog } from '../confirmDialog'
 import { addWall, removeWall, snapPoint, wallAt } from './geometry'
 import { addObject, isStackable, isSupport, moveObject, objectAt, OBJECT_SPECS, removeObject, rotateObject } from './objects'
 import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
+import { snapObject } from './snap'
 import { saveModel } from './store'
 import { emptyModel, type Point, type ObjectType, type PlanModel, type RoomType, type WallKind } from './types'
 
@@ -60,7 +61,21 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     const d = dragging.current
     const pct = screenToPercent(view, w, h, pos.x, pos.y)
     if (!d || !pct) return
-    const next = moveObject(d.before, d.id, pct)
+    const moving = d.before.objects.find((o) => o.id === d.id)
+    if (!moving) return
+    const radius = SNAP_SCREEN_PX / ((w * view.k) / plan.width)
+    const snapped = snapObject({
+      type: moving.type,
+      rotation: moving.rotation,
+      p: pct,
+      walls: d.before.walls,
+      objects: d.before.objects,
+      ignoreId: d.id,
+      plan,
+      model: d.before,
+      radiusPx: radius,
+    })
+    const next = moveObject(d.before, d.id, snapped)
     d.latest = next
     setModel(next)
   }
@@ -115,7 +130,17 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
         return
       }
       setSelectedObj(model.nextId) // le nouvel objet prend le prochain identifiant
-      commit(addObject(model, objType, pct))
+      const placed = snapObject({
+        type: objType,
+        rotation: 0,
+        p: pct,
+        walls: model.walls,
+        objects: model.objects,
+        plan,
+        model,
+        radiusPx: radius,
+      })
+      commit(addObject(model, objType, placed))
       return
     }
 
