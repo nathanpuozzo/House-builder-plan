@@ -108,6 +108,11 @@ export function rotateObject(model: PlanModel, objectId: number): PlanModel {
   }
 }
 
+export function moveObject(model: PlanModel, objectId: number, p: Point): PlanModel {
+  if (!model.objects.some((o) => o.id === objectId)) return model
+  return { ...model, objects: model.objects.map((o) => (o.id === objectId ? { ...o, x: p.x, y: p.y } : o)) }
+}
+
 export function removeObject(model: PlanModel, objectId: number): PlanModel {
   return { ...model, objects: model.objects.filter((o) => o.id !== objectId) }
 }

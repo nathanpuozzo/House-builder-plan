@@ -11,6 +11,17 @@ interface Tap {
   multi: boolean
 }
 
+/** Saisie d'un élément du contenu : appui prolongé au doigt, ou simple appui à la souris. */
+export interface Grab {
+  /** Position écran de l'appui ; renvoie vrai si un élément est saisi (le plan ne bouge plus). */
+  at: (pos: { x: number; y: number }) => boolean
+  drag: (pos: { x: number; y: number }) => void
+  drop: () => void
+}
+
+/** Durée d'appui avant la saisie au doigt. */
+export const GRAB_HOLD_MS = 400
+
 /**
  * Zoom et déplacement au doigt d'un contenu (plan, photo) de taille naturelle natW × natH :
  * pincer pour zoomer, glisser pour déplacer, molette sur ordinateur, et un simple toucher
@@ -19,16 +30,26 @@ interface Tap {
  * Utilisation : mettre `ref={box}` et `{...handlers}` sur la zone d'affichage, puis afficher le contenu
  * à la taille (w, h) avec `transform: translate(view.x px, view.y px) scale(view.k)`.
  */
-export function useZoomPan(natW: number, natH: number, onTap?: (pos: { x: number; y: number }) => void) {
+export function useZoomPan(
+  natW: number,
+  natH: number,
+  onTap?: (pos: { x: number; y: number }) => void,
+  grab?: Grab,
+) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ cw: 0, ch: 0 })
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const tap = useRef<Tap | undefined>(undefined)
   const tapCallback = useRef(onTap)
+  const grabCallbacks = useRef(grab)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const grabbing = useRef(false)
   useEffect(() => {
     tapCallback.current = onTap
+    grabCallbacks.current = grab
   })
+  useEffect(() => () => clearTimeout(holdTimer.current), [])
 
   // Taille du contenu "entier visible" (zoom 1) selon la taille de l'écran
   const ready = size.cw > 0 && size.ch > 0 && natW > 0 && natH > 0
@@ -67,8 +88,29 @@ export function useZoomPan(natW: number, natH: number, onTap?: (pos: { x: number
     pointers.current.set(e.pointerId, p)
     if (pointers.current.size === 1) {
       tap.current = { id: e.pointerId, x: p.x, y: p.y, t: Date.now(), moved: false, multi: false }
-    } else if (tap.current) {
-      tap.current.multi = true
+      if (grabCallbacks.current) {
+        if (e.pointerType === 'mouse') {
+          // souris : on attrape directement
+          if (e.button === 0 && grabCallbacks.current.at(p)) grabbing.current = true
+        } else {
+          holdTimer.current = setTimeout(() => {
+            const t = tap.current
+            if (!t || t.moved || t.multi || pointers.current.size !== 1) return
+            if (grabCallbacks.current?.at({ x: t.x, y: t.y })) {
+              grabbing.current = true
+              navigator.vibrate?.(15)
+            }
+          }, GRAB_HOLD_MS)
+        }
+      }
+    } else {
+      clearTimeout(holdTimer.current)
+      if (tap.current) tap.current.multi = true
+      if (grabbing.current) {
+        // un deuxième doigt : on lâche l'élément à sa position actuelle
+        grabbing.current = false
+        grabCallbacks.current?.drop()
+      }
     }
   }
 
@@ -79,7 +121,16 @@ export function useZoomPan(natW: number, natH: number, onTap?: (pos: { x: number
     const cur = local(e)
 
     const t = tap.current
-    if (t && e.pointerId === t.id && Math.hypot(cur.x - t.x, cur.y - t.y) > 10) t.moved = true
+    if (t && e.pointerId === t.id && Math.hypot(cur.x - t.x, cur.y - t.y) > 10) {
+      t.moved = true
+      if (!grabbing.current) clearTimeout(holdTimer.current)
+    }
+
+    if (grabbing.current) {
+      if (t && e.pointerId === t.id) grabCallbacks.current?.drag(cur)
+      map.set(e.pointerId, cur)
+      return
+    }
 
     if (map.size === 1) {
       apply({ ...view, x: view.x + cur.x - prev.x, y: view.y + cur.y - prev.y })
@@ -96,9 +147,21 @@ export function useZoomPan(natW: number, natH: number, onTap?: (pos: { x: number
   }
 
   function onPointerUp(e: PointerEvent) {
+    clearTimeout(holdTimer.current)
+    const wasGrabbing = grabbing.current
+    if (wasGrabbing) {
+      grabbing.current = false
+      grabCallbacks.current?.drop()
+    }
     const t = tap.current
     const isTap =
-      e.type === 'pointerup' && t && t.id === e.pointerId && !t.moved && !t.multi && Date.now() - t.t < 500
+      !wasGrabbing &&
+      e.type === 'pointerup' &&
+      t &&
+      t.id === e.pointerId &&
+      !t.moved &&
+      !t.multi &&
+      Date.now() - t.t < 500
     pointers.current.delete(e.pointerId)
     if (pointers.current.size === 0) tap.current = undefined
     if (isTap) tapCallback.current?.(local(e))

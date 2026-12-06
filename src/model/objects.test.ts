@@ -4,6 +4,7 @@ import {
   elevationOf,
   isStackable,
   isSupport,
+  moveObject,
   objectAt,
   objectBoxes,
   OBJECT_SPECS,
@@ -165,5 +166,19 @@ describe('objectAt', () => {
 
   it('ne trouve rien quand le toucher est loin', () => {
     expect(objectAt({ x: 40, y: 90 }, objects, plan, 24)).toBeUndefined()
+  })
+})
+
+describe('moveObject', () => {
+  const two = { ...model, objects: [obj('lit'), { ...obj('tv'), id: 2 }] }
+
+  it('déplace uniquement l’objet visé', () => {
+    const next = moveObject(two, 2, { x: 10, y: 20 })
+    expect(next.objects[1]).toMatchObject({ id: 2, x: 10, y: 20 })
+    expect(next.objects[0]).toBe(two.objects[0])
+  })
+
+  it('un identifiant inconnu ne change rien (même objet)', () => {
+    expect(moveObject(two, 99, { x: 1, y: 1 })).toBe(two)
   })
 })

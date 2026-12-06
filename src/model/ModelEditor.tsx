@@ -7,7 +7,7 @@ import { ZoomBar } from '../ZoomBar'
 import { screenToPercent } from '../zoom'
 import { confirmDialog } from '../confirmDialog'
 import { addWall, removeWall, snapPoint, wallAt } from './geometry'
-import { addObject, isStackable, isSupport, objectAt, OBJECT_SPECS, removeObject, rotateObject } from './objects'
+import { addObject, isStackable, isSupport, moveObject, objectAt, OBJECT_SPECS, removeObject, rotateObject } from './objects'
 import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
 import { saveModel } from './store'
 import { emptyModel, type Point, type ObjectType, type PlanModel, type RoomType, type WallKind } from './types'
@@ -36,7 +36,44 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const [customName, setCustomName] = useState('')
   const [objType, setObjType] = useState<ObjectType>('canape')
   const [selectedObj, setSelectedObj] = useState<number | undefined>(undefined)
-  const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(plan.width, plan.height, handleTap)
+  const dragging = useRef<{ id: number; before: PlanModel; latest: PlanModel } | undefined>(undefined)
+  const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(
+    plan.width,
+    plan.height,
+    handleTap,
+    tab === 'objets' ? { at: grabObject, drag: dragObject, drop: dropObject } : undefined,
+  )
+
+  /** Appui prolongé (ou clic souris) sur un objet : on l'attrape pour le déplacer. */
+  function grabObject(pos: { x: number; y: number }): boolean {
+    const pct = screenToPercent(view, w, h, pos.x, pos.y)
+    if (!pct) return false
+    const radius = SNAP_SCREEN_PX / ((w * view.k) / plan.width)
+    const hit = objectAt(pct, model.objects, plan, radius)
+    if (!hit) return false
+    setSelectedObj(hit.id)
+    dragging.current = { id: hit.id, before: model, latest: model }
+    return true
+  }
+
+  function dragObject(pos: { x: number; y: number }) {
+    const d = dragging.current
+    const pct = screenToPercent(view, w, h, pos.x, pos.y)
+    if (!d || !pct) return
+    const next = moveObject(d.before, d.id, pct)
+    d.latest = next
+    setModel(next)
+  }
+
+  /** Relâche : un seul pas d'historique pour tout le déplacement. */
+  function dropObject() {
+    const d = dragging.current
+    dragging.current = undefined
+    if (!d || d.latest === d.before) return
+    history.current = [...history.current, d.before].slice(-HISTORY_LIMIT)
+    setCanUndo(true)
+    void saveModel(plan.id, d.latest)
+  }
 
   /** Applique un changement : garde l'état précédent pour « Annuler » et enregistre sur le téléphone. */
   function commit(next: PlanModel) {
