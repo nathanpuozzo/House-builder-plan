@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addWall, removeWall } from './geometry'
-import { addOpening, openingAt, openingHit, OPENING_SPECS, removeOpening, wallPieces } from './openings'
+import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, removeOpening, wallPieces } from './openings'
 import { wallBox } from './scene3d'
 import { emptyModel, type PlanModel } from './types'
 
@@ -91,5 +91,24 @@ describe('openingAt / openingHit', () => {
     const m: PlanModel = addOpening(base, wallId, 0.5, 'fenetre')
     expect(openingHit({ x: 51, y: 50 }, m, plan, 24)?.id).toBe(m.openings![0].id)
     expect(openingHit({ x: 25, y: 50 }, m, plan, 24)).toBeUndefined()
+  })
+})
+
+describe('openingSegment', () => {
+  it('trait de la largeur de la porte, centré sur le mur (en % de l’image)', () => {
+    const m = addOpening(base, wallId, 0.5, 'porte')
+    const seg = openingSegment(m.openings![0], wall, plan, m)
+    // 0,9 m sur un mur de 6 m allant de x = 20 % à 80 % : de 45,5 % à 54,5 %
+    expect(seg.x1).toBeCloseTo(45.5)
+    expect(seg.x2).toBeCloseTo(54.5)
+    expect(seg.y1).toBeCloseTo(50)
+    expect(seg.y2).toBeCloseTo(50)
+  })
+
+  it('reste dans le mur quand l’ouverture est au bout', () => {
+    const m = addOpening(base, wallId, 0, 'porte')
+    const seg = openingSegment(m.openings![0], wall, plan, m)
+    expect(seg.x1).toBeCloseTo(20)
+    expect(seg.x2).toBeCloseTo(29)
   })
 })

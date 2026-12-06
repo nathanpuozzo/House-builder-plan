@@ -65,6 +65,25 @@ export function openingHit(p: Point, model: PlanModel, plan: PlanSize, radiusPx:
   return best
 }
 
+/** Trait (en % de l'image) que l'ouverture occupe sur son mur, pour le dessin du plan. */
+export function openingSegment(
+  o: Opening,
+  wall: Wall,
+  plan: PlanSize,
+  model: PlanModel,
+): { x1: number; y1: number; x2: number; y2: number } {
+  const a = toWorld({ x: wall.x1, y: wall.y1 }, plan, model.widthMeters)
+  const b = toWorld({ x: wall.x2, y: wall.y2 }, plan, model.widthMeters)
+  const length = Math.hypot(b.x - a.x, b.z - a.z) || 1
+  const width = Math.min(o.width, length)
+  const half = width / 2 / length // moitié de la largeur, en fraction du mur
+  const center = Math.min(1 - half, Math.max(half, o.t))
+  const at = (t: number) => ({ x: wall.x1 + t * (wall.x2 - wall.x1), y: wall.y1 + t * (wall.y2 - wall.y1) })
+  const from = at(center - half)
+  const to = at(center + half)
+  return { x1: from.x, y1: from.y, x2: to.x, y2: to.y }
+}
+
 /**
  * Pièces du mur : pans pleins entre les ouvertures, avec un linteau au-dessus de chaque ouverture
  * et une allège en dessous (fenêtres). Sans ouverture : le mur plein, identique à `wallBox`.

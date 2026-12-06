@@ -8,13 +8,14 @@ import { screenToPercent } from '../zoom'
 import { confirmDialog } from '../confirmDialog'
 import { addWall, removeWall, snapPoint, wallAt } from './geometry'
 import { addObject, isStackable, isSupport, moveObject, objectAt, OBJECT_SPECS, removeObject, rotateObject } from './objects'
+import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, removeOpening } from './openings'
 import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
 import { snapObject } from './snap'
 import { saveModel } from './store'
-import { emptyModel, type Point, type ObjectType, type PlanModel, type RoomType, type WallKind } from './types'
+import { emptyModel, type ObjectType, type OpeningKind, type PlanModel, type Point, type RoomType, type WallKind } from './types'
 
 /** Onglets de l'éditeur (étendu aux pièces et aux objets dans les tâches suivantes). */
-export type EditorTab = 'murs' | 'pieces' | 'objets'
+export type EditorTab = 'murs' | 'pieces' | 'objets' | 'ouvertures'
 
 const WIDTH_CHOICES = [8, 10, 12, 15, 20]
 const HISTORY_LIMIT = 50
@@ -37,6 +38,8 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const [customName, setCustomName] = useState('')
   const [objType, setObjType] = useState<ObjectType>('canape')
   const [selectedObj, setSelectedObj] = useState<number | undefined>(undefined)
+  const [openKind, setOpenKind] = useState<OpeningKind>('porte')
+  const [selectedOpening, setSelectedOpening] = useState<number | undefined>(undefined)
   const dragging = useRef<{ id: number; before: PlanModel; latest: PlanModel } | undefined>(undefined)
   const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(
     plan.width,
@@ -121,6 +124,19 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       return
     }
 
+    if (tab === 'ouvertures') {
+      const existing = openingHit(pct, model, plan, radius)
+      if (existing) {
+        setSelectedOpening(existing.id)
+        return
+      }
+      const onWall = openingAt(pct, model, plan, radius)
+      if (!onWall) return
+      setSelectedOpening(model.nextId) // la nouvelle ouverture prend le prochain identifiant
+      commit(addOpening(model, onWall.wallId, onWall.t, openKind))
+      return
+    }
+
     if (tab === 'objets') {
       // En plaçant un petit objet (TV, lampe…), un toucher sur un meuble y pose l'objet au lieu de choisir le meuble
       const touchable = isStackable(objType) ? model.objects.filter((o) => !isSupport(o.type)) : model.objects
@@ -173,6 +189,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     setNaming(false)
     setCustomName('')
     setSelectedObj(undefined)
+    setSelectedOpening(undefined)
   }
 
   function finishRoom(type: RoomType, label: string) {
@@ -207,10 +224,11 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       </div>
 
       <div className="editor-tools">
-        <div className="chips">
+        <div className="chips tabs">
           <button className={'chip' + (tab === 'murs' ? ' active' : '')} onClick={() => switchTab('murs')}>Murs</button>
           <button className={'chip' + (tab === 'pieces' ? ' active' : '')} onClick={() => switchTab('pieces')}>Pièces</button>
           <button className={'chip' + (tab === 'objets' ? ' active' : '')} onClick={() => switchTab('objets')}>Objets</button>
+          <button className={'chip' + (tab === 'ouvertures' ? ' active' : '')} onClick={() => switchTab('ouvertures')}>Ouvertures</button>
         </div>
         {tab === 'murs' ? (
           <>
@@ -237,6 +255,26 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
             </button>
           ))}
         </div>
+          </>
+        ) : tab === 'ouvertures' ? (
+          <>
+            <div className="chips">
+              {(Object.keys(OPENING_SPECS) as OpeningKind[]).map((k) => (
+                <button key={k} className={'chip' + (openKind === k ? ' active' : '')} onClick={() => setOpenKind(k)}>
+                  {OPENING_SPECS[k].label}
+                </button>
+              ))}
+              <button
+                className="chip"
+                disabled={selectedOpening === undefined}
+                onClick={() => {
+                  if (selectedOpening !== undefined) commit(removeOpening(model, selectedOpening))
+                  setSelectedOpening(undefined)
+                }}
+              >
+                🗑 Supprimer
+              </button>
+            </div>
           </>
         ) : tab === 'objets' ? (
           <>
@@ -332,6 +370,21 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                   y2={wall.y2}
                 />
               ))}
+              {(model.openings ?? []).map((o) => {
+                const wall = model.walls.find((wl) => wl.id === o.wallId)
+                if (!wall) return null
+                const seg = openingSegment(o, wall, plan, model)
+                return (
+                  <line
+                    key={o.id}
+                    className={'opening ' + o.kind + (o.id === selectedOpening ? ' selected' : '')}
+                    x1={seg.x1}
+                    y1={seg.y1}
+                    x2={seg.x2}
+                    y2={seg.y2}
+                  />
+                )
+              })}
             </svg>
             {model.objects.map((o) => {
               const spec = OBJECT_SPECS[o.type]
@@ -378,7 +431,9 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       </div>
 
       <p className="viewer-hint">
-        {tab === 'objets'
+        {tab === 'ouvertures'
+          ? 'Touchez un mur pour y poser la porte ou la fenêtre'
+          : tab === 'objets'
           ? 'Choisissez un objet, puis touchez le plan pour le placer'
           : tab === 'pieces'
           ? naming
