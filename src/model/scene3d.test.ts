@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   cameraOffset,
   clampZoom3d,
+  floorColor,
   frontWallScale,
   LOWERED_WALL_HEIGHT,
   hasWebGL,
@@ -172,5 +173,17 @@ describe('frontWallScale', () => {
   it('une cloison au milieu de la maison reste entière', () => {
     const middle = { id: 5, x1: 20, y1: 50, x2: 80, y2: 50, kind: 'cloison' as const }
     expect(frontWallScale(middle, plan, house, 0)).toBe(1)
+  })
+})
+
+describe('floorColor', () => {
+  it('carrelage clair pour les pièces d’eau et la cuisine, parquet pour le reste', () => {
+    const wet = [floorColor('cuisine'), floorColor('salle-de-bain'), floorColor('wc')]
+    const dry = [floorColor('salon'), floorColor('chambre'), floorColor('couloir'), floorColor('salle-a-manger'), floorColor('autre')]
+    wet.forEach((c) => expect(c).toMatch(/^#[0-9a-f]{6}$/))
+    dry.forEach((c) => expect(c).toMatch(/^#[0-9a-f]{6}$/))
+    expect(new Set(wet).size).toBe(1)
+    expect(new Set(dry).size).toBe(1)
+    expect(wet[0]).not.toBe(dry[0])
   })
 })

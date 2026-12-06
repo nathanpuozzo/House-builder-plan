@@ -4,9 +4,9 @@ import { STATUS_COLOR } from '../status'
 import type { TaskWithStatus } from '../useTasks'
 import { useBackButton } from '../backButton'
 import { useBlobUrl } from '../useBlobUrl'
-import { cameraOffset, clampZoom3d, frontWallScale, hasWebGL, metersPerPixel, nearestPoint, panTarget, pinPosition, toWorld, wallBoxes } from './scene3d'
+import { cameraOffset, clampZoom3d, floorColor, frontWallScale, hasWebGL, metersPerPixel, nearestPoint, panTarget, pinPosition, STYLE, toWorld, wallBoxes } from './scene3d'
 import { objectBoxes, OBJECT_SPECS } from './objects'
-import { itemOpacity, roomOfPoint, ROOM_PRESETS, wallTouchesRoom } from './rooms'
+import { itemOpacity, roomOfPoint, wallTouchesRoom } from './rooms'
 import { DEFAULT_LEGEND, loadLegend, saveLegend, type LegendSettings } from './legend'
 import { emptyModel, type ModelObject, type Room, type Wall } from './types'
 
@@ -28,6 +28,7 @@ interface Controls {
 }
 
 const ACCENT = '#fbbf24'
+const FLOOR_OPACITY = 0.92
 const TAP_SLOP_PX = 8
 const PIN_TAP_RADIUS_PX = 32
 
@@ -83,15 +84,18 @@ export function View3D({
 
       const renderer = new THREE.WebGLRenderer({ antialias: true })
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-      renderer.setClearColor(0x292524)
+      renderer.setClearColor(STYLE.background)
+      renderer.shadowMap.enabled = true
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap
       mount.appendChild(renderer.domElement)
       renderer.domElement.style.cssText = 'width:100%;height:100%;display:block'
 
       const scene = new THREE.Scene()
-      scene.add(new THREE.AmbientLight(0xffffff, 1.1))
-      const sun = new THREE.DirectionalLight(0xffffff, 1.6)
-      sun.position.set(6, 12, 8)
+      scene.add(new THREE.AmbientLight(0xfff4e0, 0.95))
+      const sun = new THREE.DirectionalLight(0xffffff, 1.1)
+      sun.castShadow = true
       scene.add(sun)
+      scene.add(sun.target)
 
       // Dimensions du plan en mètres, et centre
       const mpp = metersPerPixel(plan, model.widthMeters)
@@ -99,12 +103,28 @@ export function View3D({
       const heightM = plan.height * mpp
       const center = toWorld({ x: 50, y: 50 }, plan, model.widthMeters)
 
+      // Lumière du soleil : ombres douces sur toute la maquette
+      const reach = Math.max(widthM, heightM) * 0.75
+      sun.position.set(center.x + reach * 0.6, reach * 1.1, center.z + reach * 0.5)
+      sun.target.position.set(center.x, 0, center.z)
+      sun.shadow.mapSize.set(2048, 2048)
+      sun.shadow.camera.left = -reach
+      sun.shadow.camera.right = reach
+      sun.shadow.camera.top = reach
+      sun.shadow.camera.bottom = -reach
+      sun.shadow.camera.near = 0.5
+      sun.shadow.camera.far = reach * 4
+      sun.shadow.bias = -0.0005
+      sun.shadow.normalBias = 0.03
+      sun.shadow.radius = 4
+
       // Sol : l'image du plan, à 60 % d'opacité pour vérifier l'alignement des murs
       const floorGeometry = new THREE.PlaneGeometry(widthM, heightM)
-      const floorMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, color: 0xffffff })
+      const floorMaterial = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.45, color: 0xffffff })
       const floor = new THREE.Mesh(floorGeometry, floorMaterial)
       floor.rotation.x = -Math.PI / 2
       floor.position.set(center.x, 0, center.z)
+      floor.receiveShadow = true
       scene.add(floor)
       const texture = new THREE.TextureLoader().load(url, () => requestRender())
       texture.colorSpace = THREE.SRGBColorSpace
@@ -122,6 +142,8 @@ export function View3D({
         const mesh = new THREE.Mesh(geometry, material)
         mesh.position.set(box.cx, box.cy, box.cz)
         mesh.rotation.y = box.rotY
+        mesh.castShadow = true
+        mesh.receiveShadow = true
         scene.add(mesh)
         wallGeometries.push(geometry)
         wallMaterials.push(material)
@@ -130,7 +152,7 @@ export function View3D({
 
       // Sols colorés des pièces, juste au-dessus du sol du plan
       const roomGeometries: import('three').ShapeGeometry[] = []
-      const roomItems: { material: import('three').MeshBasicMaterial; room: Room; color: string }[] = []
+      const roomItems: { material: import('three').MeshLambertMaterial; room: Room; color: string }[] = []
       for (const room of model.rooms) {
         const shape = new THREE.Shape(
           room.points.map((pt) => {
@@ -139,9 +161,10 @@ export function View3D({
           }),
         )
         const geometry = new THREE.ShapeGeometry(shape)
-        const color = ROOM_PRESETS.find((r) => r.type === room.type)?.color ?? '#a8a29e'
-        const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })
+        const color = floorColor(room.type)
+        const material = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: FLOOR_OPACITY, depthWrite: false, side: THREE.DoubleSide })
         const mesh = new THREE.Mesh(geometry, material)
+        mesh.receiveShadow = true
         mesh.rotation.x = -Math.PI / 2
         mesh.position.y = 0.02
         scene.add(mesh)
@@ -164,6 +187,8 @@ export function View3D({
           const mesh = new THREE.Mesh(geometry, material)
           mesh.position.set(box.cx, box.cy, box.cz)
           mesh.rotation.y = box.rotY
+          mesh.castShadow = true
+          mesh.receiveShadow = true
           scene.add(mesh)
           objectGeometries.push(geometry)
           objectMaterials.push(material)
@@ -260,7 +285,7 @@ export function View3D({
         for (const item of roomItems) {
           const isSelected = item.room.id === selected?.id
           item.material.color.set(isSelected ? ACCENT : item.color)
-          item.material.opacity = (isSelected ? 0.85 : 0.55) * itemOpacity(selected, isSelected)
+          item.material.opacity = (isSelected ? 1 : FLOOR_OPACITY) * itemOpacity(selected, isSelected)
         }
         requestRender()
       }

@@ -1,4 +1,4 @@
-import { WALL_THICKNESS_METERS, type Point, type PlanModel, type PlanSize, type Wall } from './types'
+import { WALL_THICKNESS_METERS, type Point, type PlanModel, type PlanSize, type RoomType, type Wall } from './types'
 
 /** Boîte 3D (mètres, Y vers le haut) : centre, dimensions, rotation autour de l'axe vertical. */
 export interface Box {
@@ -17,8 +17,18 @@ export const ISO_ELEVATION = Math.atan(1 / Math.SQRT2)
 export const ZOOM3D_MIN = 0.7
 export const ZOOM3D_MAX = 2
 
-const WALL_COLOR = '#e7e5e4'
-const PARTITION_COLOR = '#d6d3d1'
+/** Palette du rendu stylisé (intérieur clair, ombres douces). */
+export const STYLE = { background: '#f4ecdc', wall: '#f7f0e3', partition: '#efe6d4' }
+const WALL_COLOR = STYLE.wall
+const PARTITION_COLOR = STYLE.partition
+
+const TILE_FLOOR = '#e8e4da'
+const WOOD_FLOOR = '#d9a566'
+
+/** Couleur du sol d'une pièce : carrelage clair (cuisine, eau) ou parquet chaud. */
+export function floorColor(type: RoomType): string {
+  return type === 'cuisine' || type === 'salle-de-bain' || type === 'wc' ? TILE_FLOOR : WOOD_FLOOR
+}
 
 /** Mètres représentés par un pixel de l'image du plan (l'image fait `widthMeters` de large). */
 export function metersPerPixel(plan: PlanSize, widthMeters: number): number {
