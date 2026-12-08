@@ -9,6 +9,8 @@ export interface Plan {
   height: number
   /** Maquette 3D (murs, pièces, objets) ; absente tant que rien n'a été tracé */
   model?: PlanModel
+  /** Identifiant du plan juste en dessous quand ce plan est un étage (absent = rez ou plan seul) */
+  floorOf?: number
   createdAt: number
 }
 
