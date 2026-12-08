@@ -18,13 +18,13 @@ function inLoop(plans: FloorPlan[], id: number): boolean {
 }
 
 /** Plan juste en dessous, s'il existe et que le lien ne forme pas de boucle. */
-function below(plans: FloorPlan[], plan: FloorPlan): FloorPlan | undefined {
+function below<P extends FloorPlan>(plans: P[], plan: P): P | undefined {
   if (plan.floorOf === undefined || inLoop(plans, plan.id)) return undefined
   return plans.find((p) => p.id === plan.floorOf)
 }
 
 /** Plan juste au-dessus : le plus ancien qui se déclare étage de celui-ci. */
-function above(plans: FloorPlan[], plan: FloorPlan): FloorPlan | undefined {
+function above<P extends FloorPlan>(plans: P[], plan: P): P | undefined {
   return plans
     .filter((p) => p.id !== plan.id && below(plans, p)?.id === plan.id)
     .sort((a, b) => a.createdAt - b.createdAt)[0]
@@ -44,7 +44,7 @@ export function levelOf(plans: FloorPlan[], planId: number): number {
 }
 
 /** Pile d'étages qui contient ce plan, du rez vers le haut. */
-export function stackOf(plans: FloorPlan[], planId: number): FloorPlan[] {
+export function stackOf<P extends FloorPlan>(plans: P[], planId: number): P[] {
   let base = plans.find((p) => p.id === planId)
   if (!base) return []
   const seen = new Set<number>([base.id])
@@ -75,11 +75,19 @@ export function canStackOn(plans: FloorPlan[], planId: number, belowId: number):
   return plans.some((p) => p.id === belowId)
 }
 
+/** Un niveau à dessiner : le plan, la taille d'image et la maquette à utiliser, et sa hauteur de pose (mètres). */
+export interface StackLevel<P extends FloorPlan = FloorPlan> {
+  plan: P
+  size: PlanSize
+  model: PlanModel
+  offsetY: number
+}
+
 /**
  * Niveaux à dessiner en 3D : chaque étage reprend la taille d'image et la largeur en mètres du rez
  * (images de même échelle), et se pose sur la hauteur des murs des niveaux en dessous.
  */
-export function stackLevels(stack: FloorPlan[]): { plan: FloorPlan; size: PlanSize; model: PlanModel; offsetY: number }[] {
+export function stackLevels<P extends FloorPlan>(stack: P[]): StackLevel<P>[] {
   const base = stack[0]
   if (!base) return []
   const baseModel = base.model ?? emptyModel()

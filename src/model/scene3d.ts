@@ -126,9 +126,10 @@ export function pinPosition(
   task: { x: number; y: number },
   plan: PlanSize,
   model: PlanModel,
+  offsetY = 0,
 ): { x: number; y: number; z: number } {
   const w = toWorld(task, plan, model.widthMeters)
-  return { x: w.x, y: model.wallHeightMeters + 0.3, z: w.z }
+  return { x: w.x, y: offsetY + model.wallHeightMeters + 0.3, z: w.z }
 }
 
 /** Index du point le plus proche de (tx, ty) à moins de `radiusPx`, sinon -1. */

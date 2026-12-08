@@ -9,7 +9,8 @@ import { wallPieces } from './openings'
 import { objectBoxes, OBJECT_SPECS } from './objects'
 import { itemOpacity, roomOfPoint, wallTouchesRoom } from './rooms'
 import { DEFAULT_LEGEND, loadLegend, saveLegend, type LegendSettings } from './legend'
-import { emptyModel, type ModelObject, type Room, type Wall } from './types'
+import { emptyModel, type ModelObject, type PlanModel, type PlanSize, type Room, type Wall } from './types'
+import type { StackLevel } from './floors'
 
 const START_YAW = Math.PI / 4
 const TURN_STEP = Math.PI / 12 // 15°
@@ -27,7 +28,13 @@ interface Controls {
   setPinsVisible: (visible: boolean) => void
   setLowerFrontWalls: (lower: boolean) => void
   setSelectedPin: (taskId: number | undefined) => void
+  /** Niveau affiché en couleurs (ceux du dessous en gris), ou toute la maison. */
+  setLevel: (shown: number | 'tout') => void
 }
+
+const GHOST_COLOR = 0xd6d3d1
+const GHOST_OPACITY = 0.35
+const SLAB_THICKNESS = 0.2
 
 const ACCENT = '#fbbf24'
 const FLOOR_OPACITY = 0.92
@@ -46,8 +53,11 @@ export function View3D({
   selectedTaskId,
   onClose,
   onEditModel,
+  levels,
 }: {
   plan: Plan
+  /** Pile d'étages contenant ce plan (absent : le plan seul). */
+  levels?: StackLevel<Plan>[]
   tasks: TaskWithStatus[]
   onOpenTask: (task: Task) => void
   /** Une fiche de tâche est ouverte sous la 3D : on libère de la place. */
@@ -67,9 +77,22 @@ export function View3D({
     tasksRef.current = tasks
     controls.current?.setPins(tasks)
   }, [tasks])
-  const url = useBlobUrl(plan.image)
-  const model = plan.model ?? emptyModel()
-  const hasWalls = model.walls.length > 0
+  const stack: StackLevel<Plan>[] =
+    levels && levels.length > 0
+      ? levels
+      : [{ plan, size: { width: plan.width, height: plan.height }, model: plan.model ?? emptyModel(), offsetY: 0 }]
+  const openIndex = Math.max(0, stack.findIndex((l) => l.plan.id === plan.id))
+  const model = stack[openIndex].model
+  const hasWalls = stack.some((l) => l.model.walls.length > 0)
+  // le sol montre l'image du rez (même cadrage pour tous les étages)
+  const url = useBlobUrl(stack[0].plan.image)
+  const [shown, setShown] = useState<number | 'tout'>(openIndex)
+  const shownRef = useRef<number | 'tout'>(openIndex)
+  const stackRef = useRef(stack)
+  useEffect(() => {
+    // lu par la construction de la scène ci-dessous (les effets s'exécutent dans l'ordre)
+    stackRef.current = stack
+  })
   const [webgl] = useState(() => hasWebGL())
   const area = useRef<HTMLDivElement>(null)
   const controls = useRef<Controls | undefined>(undefined)
@@ -107,11 +130,15 @@ export function View3D({
       scene.add(sun)
       scene.add(sun.target)
 
-      // Dimensions du plan en mètres, et centre
-      const mpp = metersPerPixel(plan, model.widthMeters)
-      const widthM = plan.width * mpp
-      const heightM = plan.height * mpp
-      const center = toWorld({ x: 50, y: 50 }, plan, model.widthMeters)
+      const levelsList = stackRef.current
+      const open = levelsList[openIndex]
+      const base = levelsList[0]
+      // Dimensions du plan en mètres, et centre (ceux du rez : les étages ont le même cadrage)
+      const mpp = metersPerPixel(base.size, base.model.widthMeters)
+      const widthM = base.size.width * mpp
+      const heightM = base.size.height * mpp
+      const center = toWorld({ x: 50, y: 50 }, base.size, base.model.widthMeters)
+      const lookY = levelsList[levelsList.length - 1].offsetY / 2
 
       // Lumière du soleil : ombres douces sur toute la maquette
       const reach = Math.max(widthM, heightM) * 0.75
@@ -142,19 +169,48 @@ export function View3D({
       floorMaterial.map = texture
       floorMaterial.needsUpdate = true
 
+      // Chaque niveau dans son groupe, posé à sa hauteur ; on garde de quoi le griser
+      const levelParts = levelsList.map((level) => {
+        const group = new THREE.Group()
+        group.position.y = level.offsetY
+        scene.add(group)
+        return {
+          group,
+          solids: [] as import('three').MeshLambertMaterial[],
+          floors: [] as import('three').MeshLambertMaterial[],
+          meshes: [] as import('three').Mesh[],
+          sprites: [] as import('three').Sprite[],
+        }
+      })
+
       // Murs
       const wallGeometries: import('three').BoxGeometry[] = []
       const wallMaterials: import('three').MeshLambertMaterial[] = []
       const wallItems: {
         material: import('three').MeshLambertMaterial
         wall: Wall
+        level: number
+        plan: PlanSize
+        model: PlanModel
         parts: { mesh: import('three').Mesh; baseY: number }[]
       }[] = []
+      const roomGeometries: import('three').BufferGeometry[] = []
+      const roomItems: { material: import('three').MeshLambertMaterial; room: Room; color: string; level: number }[] = []
+      const objectGeometries: import('three').BoxGeometry[] = []
+      const objectMaterials: import('three').MeshLambertMaterial[] = []
+      const objectItems: { materials: import('three').MeshLambertMaterial[]; sprite: import('three').Sprite; obj: ModelObject; level: number }[] = []
+      const labels: { sprite: import('three').Sprite; aspect: number }[] = []
+      const labelResources: { texture: import('three').CanvasTexture; material: import('three').SpriteMaterial }[] = []
+      for (const [li, level] of levelsList.entries()) {
+      const plan = level.size
+      const model = level.model
+      const parts3d = levelParts[li]
       for (const wall of model.walls) {
         // un mur = plusieurs pièces quand il a des portes ou fenêtres ; elles partagent un matériau
         const pieces = wallPieces(wall, model.openings ?? [], plan, model)
         const material = new THREE.MeshLambertMaterial({ color: pieces[0].color })
         wallMaterials.push(material)
+        parts3d.solids.push(material)
         const parts = pieces.map((box) => {
           const geometry = new THREE.BoxGeometry(box.sx, box.sy, box.sz)
           const mesh = new THREE.Mesh(geometry, material)
@@ -162,16 +218,15 @@ export function View3D({
           mesh.rotation.y = box.rotY
           mesh.castShadow = true
           mesh.receiveShadow = true
-          scene.add(mesh)
+          parts3d.group.add(mesh)
+          parts3d.meshes.push(mesh)
           wallGeometries.push(geometry)
           return { mesh, baseY: box.cy }
         })
-        wallItems.push({ material, wall, parts })
+        wallItems.push({ material, wall, level: li, plan, model, parts })
       }
 
-      // Sols colorés des pièces, juste au-dessus du sol du plan
-      const roomGeometries: import('three').ShapeGeometry[] = []
-      const roomItems: { material: import('three').MeshLambertMaterial; room: Room; color: string }[] = []
+      // Sols colorés des pièces, juste au-dessus du sol du plan ; à l'étage, une dalle épaisse
       for (const room of model.rooms) {
         const shape = new THREE.Shape(
           room.points.map((pt) => {
@@ -179,24 +234,22 @@ export function View3D({
             return new THREE.Vector2(w.x, -w.z) // une fois couché sur le sol, y devient -z
           }),
         )
-        const geometry = new THREE.ShapeGeometry(shape)
+        const geometry = li === 0 ? new THREE.ShapeGeometry(shape) : new THREE.ExtrudeGeometry(shape, { depth: SLAB_THICKNESS, bevelEnabled: false })
         const color = floorColor(room.type)
         const material = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: FLOOR_OPACITY, depthWrite: false, side: THREE.DoubleSide })
         const mesh = new THREE.Mesh(geometry, material)
         mesh.receiveShadow = true
         mesh.rotation.x = -Math.PI / 2
-        mesh.position.y = 0.02
-        scene.add(mesh)
+        // la dalle d'étage s'arrête juste sous le niveau (une fois couchée, son épaisseur monte)
+        mesh.position.y = li === 0 ? 0.02 : 0.02 - SLAB_THICKNESS
+        parts3d.group.add(mesh)
+        parts3d.meshes.push(mesh)
+        parts3d.floors.push(material)
         roomGeometries.push(geometry)
-        roomItems.push({ material, room, color })
+        roomItems.push({ material, room, color, level: li })
       }
 
       // Objets repères : une boîte par morceau, et une étiquette de taille constante à l'écran
-      const objectGeometries: import('three').BoxGeometry[] = []
-      const objectMaterials: import('three').MeshLambertMaterial[] = []
-      const objectItems: { materials: import('three').MeshLambertMaterial[]; sprite: import('three').Sprite; obj: ModelObject }[] = []
-      const labels: { sprite: import('three').Sprite; aspect: number }[] = []
-      const labelResources: { texture: import('three').CanvasTexture; material: import('three').SpriteMaterial }[] = []
       for (const obj of model.objects) {
         const materials: import('three').MeshLambertMaterial[] = []
         let top = 0
@@ -208,7 +261,9 @@ export function View3D({
           mesh.rotation.y = box.rotY
           mesh.castShadow = true
           mesh.receiveShadow = true
-          scene.add(mesh)
+          parts3d.group.add(mesh)
+          parts3d.meshes.push(mesh)
+          parts3d.solids.push(material)
           objectGeometries.push(geometry)
           objectMaterials.push(material)
           materials.push(material)
@@ -232,15 +287,24 @@ export function View3D({
         const w = toWorld(obj, plan, model.widthMeters)
         sprite.position.set(w.x, top + 0.5, w.z)
         sprite.renderOrder = 10
-        scene.add(sprite)
+        parts3d.group.add(sprite)
+        parts3d.sprites.push(sprite)
         labels.push({ sprite, aspect: 4 })
         labelResources.push({ texture, material: spriteMaterial })
-        objectItems.push({ materials, sprite, obj })
+        objectItems.push({ materials, sprite, obj, level: li })
+      }
+      }
+      for (const parts3d of levelParts) {
+        for (const m of [...parts3d.solids, ...parts3d.floors]) m.userData.base = m.color.getHex()
       }
 
       // Épingles de tâches : une bille colorée au-dessus des murs + un trait jusqu'au sol
       const pinSphere = new THREE.SphereGeometry(1, 16, 12)
       let pinsVisible = legendRef.current.taskPins
+      let shownLevel = shownRef.current
+      let labelsVisible = legendRef.current.objectNames
+      /** Les épingles du plan ouvert ne s'affichent que si son niveau est en couleurs. */
+      const pinsShown = () => pinsVisible && (shownLevel === 'tout' || shownLevel === openIndex)
       let selectedPin: number | undefined = selectedTaskRef.current
       let pinItems: {
         task: Task
@@ -263,15 +327,15 @@ export function View3D({
       function setPins(list: TaskWithStatus[]) {
         clearPins()
         for (const task of list) {
-          const pos = pinPosition(task, plan, model)
+          const pos = pinPosition(task, open.size, open.model, open.offsetY)
           const color = STATUS_COLOR[task.status]
           const sphereMaterial = new THREE.MeshBasicMaterial({ color })
           const sphere = new THREE.Mesh(pinSphere, sphereMaterial)
           sphere.position.set(pos.x, pos.y, pos.z)
           sphere.renderOrder = 5
-          sphere.visible = pinsVisible
+          sphere.visible = pinsShown()
           const lineGeometry = new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(pos.x, 0, pos.z),
+            new THREE.Vector3(pos.x, open.offsetY, pos.z),
             new THREE.Vector3(pos.x, pos.y, pos.z),
           ])
           const haloMaterial = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.75, depthTest: false })
@@ -280,7 +344,7 @@ export function View3D({
           halo.renderOrder = 4
           const lineMaterial = new THREE.LineBasicMaterial({ color })
           const line = new THREE.Line(lineGeometry, lineMaterial)
-          line.visible = pinsVisible
+          line.visible = pinsShown()
           scene.add(sphere)
           scene.add(halo)
           scene.add(line)
@@ -291,14 +355,18 @@ export function View3D({
       }
 
       function applySelection(selected: Room | undefined) {
+        // seuls les éléments du plan ouvert, quand son niveau est en couleurs
+        if (shownLevel !== 'tout' && shownLevel !== openIndex) return
         for (const item of wallItems) {
-          const opacity = itemOpacity(selected, selected ? wallTouchesRoom(item.wall, selected, plan) : false)
+          if (item.level !== openIndex) continue
+          const opacity = itemOpacity(selected, selected ? wallTouchesRoom(item.wall, selected, item.plan) : false)
           item.material.opacity = opacity
           item.material.transparent = opacity < 1
           item.material.depthWrite = opacity >= 1
           item.material.needsUpdate = true
         }
         for (const item of objectItems) {
+          if (item.level !== openIndex) continue
           const inside = selected ? roomOfPoint(item.obj, [selected]) !== undefined : false
           const opacity = itemOpacity(selected, inside)
           for (const m of item.materials) {
@@ -310,10 +378,39 @@ export function View3D({
           item.sprite.material.opacity = opacity
         }
         for (const item of roomItems) {
+          if (item.level !== openIndex) continue
           const isSelected = item.room.id === selected?.id
           item.material.color.set(isSelected ? ACCENT : item.color)
           item.material.opacity = (isSelected ? 1 : FLOOR_OPACITY) * itemOpacity(selected, isSelected)
         }
+        requestRender()
+      }
+
+      /** Niveau choisi en couleurs, ceux du dessous en gris translucide, ceux du dessus cachés. */
+      function applyLevels() {
+        for (const [li, parts3d] of levelParts.entries()) {
+          parts3d.group.visible = shownLevel === 'tout' || li <= shownLevel
+          const ghost = shownLevel !== 'tout' && li < shownLevel
+          for (const m of parts3d.solids) {
+            m.color.set(ghost ? GHOST_COLOR : (m.userData.base as number))
+            m.opacity = ghost ? GHOST_OPACITY : 1
+            m.transparent = ghost
+            m.depthWrite = !ghost
+            m.needsUpdate = true
+          }
+          for (const m of parts3d.floors) {
+            m.color.set(ghost ? GHOST_COLOR : (m.userData.base as number))
+            m.opacity = ghost ? GHOST_OPACITY : FLOOR_OPACITY
+          }
+          for (const mesh of parts3d.meshes) mesh.castShadow = !ghost
+          for (const sprite of parts3d.sprites) sprite.visible = labelsVisible && !ghost
+        }
+        for (const item of pinItems) {
+          item.sphere.visible = pinsShown()
+          item.line.visible = pinsShown()
+          item.halo.visible = pinsShown() && item.task.id === selectedPin
+        }
+        applySelection(selectedRef.current)
         requestRender()
       }
 
@@ -348,7 +445,7 @@ export function View3D({
           const chosen = item.task.id === selectedPin
           item.sphere.scale.setScalar(halfHeight * (chosen ? 0.045 : 0.03))
           item.halo.scale.setScalar(halfHeight * 0.068)
-          item.halo.visible = chosen && pinsVisible
+          item.halo.visible = chosen && pinsShown()
         }
       }
 
@@ -357,15 +454,15 @@ export function View3D({
         pending = false
         if (disposed) return
         for (const item of wallItems) {
-          const scale = lowerFront ? frontWallScale(item.wall, plan, model, yaw) : 1
+          const scale = lowerFront ? frontWallScale(item.wall, item.plan, item.model, yaw) : 1
           for (const part of item.parts) {
             part.mesh.scale.y = scale
             part.mesh.position.y = part.baseY * scale
           }
         }
         const offset = cameraOffset(yaw, 100)
-        camera.position.set(target.x + offset.x, offset.y, target.z + offset.z)
-        camera.lookAt(target.x, 0, target.z)
+        camera.position.set(target.x + offset.x, lookY + offset.y, target.z + offset.z)
+        camera.lookAt(target.x, lookY, target.z)
         renderer.render(scene, camera)
       }
 
@@ -394,8 +491,8 @@ export function View3D({
         select: applySelection,
         setPins,
         setLabelsVisible: (visible) => {
-          for (const l of labels) l.sprite.visible = visible
-          requestRender()
+          labelsVisible = visible
+          applyLevels()
         },
         setLowerFrontWalls: (lower) => {
           lowerFront = lower
@@ -408,16 +505,14 @@ export function View3D({
         },
         setPinsVisible: (visible) => {
           pinsVisible = visible
-          for (const item of pinItems) {
-            item.sphere.visible = visible
-            item.line.visible = visible
-            item.halo.visible = visible && item.task.id === selectedPin
-          }
-          requestRender()
+          applyLevels()
+        },
+        setLevel: (next) => {
+          shownLevel = next
+          applyLevels()
         },
       }
-      for (const l of labels) l.sprite.visible = legendRef.current.objectNames
-      applySelection(selectedRef.current)
+      applyLevels()
       setPins(tasksRef.current)
 
       // Gestes
@@ -519,7 +614,12 @@ export function View3D({
     }
     // La scène est reconstruite quand le plan, son image ou sa maquette changent
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan.id, plan.model, url, webgl, hasWalls])
+  }, [plan.id, plan.model, levels, url, webgl, hasWalls])
+
+  useEffect(() => {
+    shownRef.current = shown
+    controls.current?.setLevel(shown)
+  }, [shown])
 
   useEffect(() => {
     selectedTaskRef.current = selectedTaskId
@@ -584,7 +684,19 @@ export function View3D({
         </div>
       ) : (
         <>
-          {model.rooms.length > 0 && (
+          {stack.length > 1 && (
+            <div className="editor-tools">
+              <div className="chips widths">
+                {stack.map((l, i) => (
+                  <button key={l.plan.id} className={'chip' + (shown === i ? ' active' : '')} onClick={() => setShown(i)}>
+                    {l.plan.name}
+                  </button>
+                ))}
+                <button className={'chip' + (shown === 'tout' ? ' active' : '')} onClick={() => setShown('tout')}>Tout</button>
+              </div>
+            </div>
+          )}
+          {model.rooms.length > 0 && (shown === 'tout' || shown === openIndex) && (
             <div className="editor-tools">
               <div className="chips widths">
                 <button className={'chip' + (!selectedRoom ? ' active' : '')} onClick={() => setSelectedId(undefined)}>Toutes</button>

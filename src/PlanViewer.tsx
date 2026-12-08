@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { deletePlan, db, type Plan, type Task } from './db'
 import { useTasks } from './useTasks'
 import { useBlobUrl } from './useBlobUrl'
@@ -9,6 +9,7 @@ import { useZoomPan } from './useZoomPan'
 import { ZoomBar } from './ZoomBar'
 import { View3D } from './model/View3D'
 import { ModelEditor } from './model/ModelEditor'
+import { stackLevels, stackOf } from './model/floors'
 import { PIN_SCALE, hitPin, percentToScreen, screenToPercent } from './zoom'
 
 /** Bandeau « Touchez le nouvel emplacement » pendant le déplacement d'une épingle. */
@@ -30,6 +31,22 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
   const [draft, setDraft] = useState<Draft | undefined>(undefined)
   const [moving, setMoving] = useState<Task | undefined>(undefined)
   const [mode, setMode] = useState<'plan' | 'editor' | 'view3d'>('plan')
+  const [allPlans, setAllPlans] = useState<Plan[] | undefined>(undefined)
+  // Tous les plans, relus à l'ouverture de la 3D : pour empiler les étages
+  useEffect(() => {
+    if (mode !== 'view3d') return
+    let alive = true
+    void db.plans.toArray().then((list) => {
+      if (alive) setAllPlans(list)
+    })
+    return () => {
+      alive = false
+    }
+  }, [mode])
+  const levels = useMemo(
+    () => (allPlans ? stackLevels(stackOf(allPlans.map((p) => (p.id === plan.id ? plan : p)), plan.id)) : undefined),
+    [allPlans, plan],
+  )
   const { box, view, size, w, h, apply, zoomBy, recenter, handlers } = useZoomPan(plan.width, plan.height, handleTap)
 
   /** Remonte le plan pour que l'épingle reste visible au-dessus de la fiche (qui cache le bas de l'écran). */
@@ -86,7 +103,10 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
     return (
       <div className="viewer">
         <View3D
+          // repart du niveau du plan ouvert une fois la pile d'étages connue
+          key={levels ? 'pile' : 'seul'}
           plan={plan}
+          levels={levels}
           tasks={tasks}
           onOpenTask={(task) => setDraft({ kind: 'edit', task })}
           sheetOpen={draft !== undefined}

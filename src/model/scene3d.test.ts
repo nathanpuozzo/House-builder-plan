@@ -31,6 +31,12 @@ describe('conversion plan → mètres', () => {
     expect(p.x).toBeCloseTo(5)
     expect(p.z).toBeCloseTo(2.5)
   })
+
+  it('sur un étage, l’épingle monte de la hauteur du niveau', () => {
+    const model = { ...emptyModel(), widthMeters: 10 }
+    const p = pinPosition({ x: 50, y: 50 }, { width: 1000, height: 500 }, model, 2.5)
+    expect(p.y).toBeCloseTo(5.3)
+  })
 })
 
 describe('wallBox', () => {
