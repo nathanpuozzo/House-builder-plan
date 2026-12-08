@@ -12,7 +12,9 @@ import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, remov
 import { MeterField } from './MeterField'
 import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
 import { snapPlacement } from './snap'
-import { saveModel } from './store'
+import { saveFloorOf, saveModel } from './store'
+import { canStackOn, stackOf, type FloorPlan } from './floors'
+import { db } from '../db'
 import { emptyModel, type ObjectType, type OpeningKind, type PlanModel, type Point, type RoomType, type Rotation, type WallKind } from './types'
 
 /** Onglets de l'éditeur (étendu aux pièces et aux objets dans les tâches suivantes). */
@@ -41,6 +43,8 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const [selectedObj, setSelectedObj] = useState<number | undefined>(undefined)
   const [openKind, setOpenKind] = useState<OpeningKind>('porte')
   const [selectedOpening, setSelectedOpening] = useState<number | undefined>(undefined)
+  const [plans, setPlans] = useState<FloorPlan[]>([])
+  const [floorOf, setFloorOf] = useState<number | undefined>(plan.floorOf)
   const dragging = useRef<{ id: number; before: PlanModel; latest: PlanModel } | undefined>(undefined)
   const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(
     plan.width,
@@ -177,6 +181,31 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     setAnchor(p) // la chaîne continue depuis ce point
   }
 
+  // Autres plans : pour choisir de quel plan celui-ci est l'étage
+  useEffect(() => {
+    let alive = true
+    void db.plans.toArray().then((list) => {
+      if (alive) setPlans(list)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+  const others = plans.map((p) => (p.id === plan.id ? { ...p, floorOf } : p))
+  const stack = stackOf(others, plan.id)
+  const base = stack[0] && stack[0].id !== plan.id ? stack[0] : undefined
+
+  /** Déclare ce plan comme étage d'un autre : il reprend la largeur en mètres de ce plan, pour se poser pile dessus. */
+  async function setFloor(belowId: number | undefined) {
+    setFloorOf(belowId)
+    await saveFloorOf(plan.id, belowId)
+    const below = plans.find((p) => p.id === belowId)
+    if (below) {
+      const baseModel = stackOf(plans.map((p) => (p.id === plan.id ? { ...p, floorOf: belowId } : p)), plan.id)[0]?.model
+      if (baseModel && baseModel.widthMeters !== model.widthMeters) commit({ ...model, widthMeters: baseModel.widthMeters })
+    }
+  }
+
   function setWidth(meters: number) {
     const next = { ...model, widthMeters: meters }
     setModel(next)
@@ -286,14 +315,33 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           <button className="chip" onClick={undo} disabled={!canUndo}>↩ Annuler</button>
           <button className="chip" onClick={() => setAnchor(undefined)} disabled={!anchor}>Terminer</button>
         </div>
-        <div className="chips widths">
-          <span className="editor-label">Maison large de :</span>
-          {WIDTH_CHOICES.map((m) => (
-            <button key={m} className={'chip' + (model.widthMeters === m ? ' active' : '')} onClick={() => setWidth(m)}>
-              {m} m
+        {base ? (
+          <p className="editor-hint">Largeur reprise de « {base.name} » ({model.widthMeters} m).</p>
+        ) : (
+          <div className="chips widths">
+            <span className="editor-label">Maison large de :</span>
+            {WIDTH_CHOICES.map((m) => (
+              <button key={m} className={'chip' + (model.widthMeters === m ? ' active' : '')} onClick={() => setWidth(m)}>
+                {m} m
+              </button>
+            ))}
+          </div>
+        )}
+        {plans.length > 1 && (
+          <div className="chips widths">
+            <span className="editor-label">Étage au-dessus de :</span>
+            <button className={'chip' + (floorOf === undefined ? ' active' : '')} onClick={() => void setFloor(undefined)}>
+              Aucun
             </button>
-          ))}
-        </div>
+            {plans
+              .filter((p) => p.id !== plan.id && canStackOn(others, plan.id, p.id))
+              .map((p) => (
+                <button key={p.id} className={'chip' + (floorOf === p.id ? ' active' : '')} onClick={() => void setFloor(p.id)}>
+                  {p.name}
+                </button>
+              ))}
+          </div>
+        )}
           </>
         ) : tab === 'ouvertures' ? (
           <>
