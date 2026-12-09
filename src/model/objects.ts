@@ -8,6 +8,7 @@ import type { ModelObject, ObjectType, PlanModel, PlanSize, Point, Room, Rotatio
 export const OBJECT_SPECS: Record<ObjectType, { label: string; w: number; d: number; h: number; color: string }> = {
   escalier: { label: 'Escalier', w: 1.0, d: 2.8, h: 2.5, color: '#a16207' },
   tremie: { label: 'Trémie', w: 1.0, d: 2.0, h: 1.0, color: '#9ca3af' },
+  rambarde: { label: 'Rambarde', w: 1.5, d: 0.06, h: 1.0, color: '#6b7280' },
   cuisine: { label: 'Cuisine', w: 2.4, d: 0.6, h: 0.9, color: '#f59e0b' },
   canape: { label: 'Canapé', w: 2.0, d: 0.9, h: 0.8, color: '#10b981' },
   tv: { label: 'TV', w: 1.2, d: 0.4, h: 0.6, color: '#1f2937' },
@@ -93,20 +94,26 @@ export function objectBoxes(obj: ModelObject, plan: PlanSize, model: PlanModel):
       )
     }
     case 'tremie': {
-      // rambarde autour du trou : 4 montants, une main courante et une lisse basse sur chaque côté
+      // le trou n'a pas de rambarde (objet « Rambarde » à part) : juste un liseré au ras du sol
+      const edge = 0.04
+      const color = '#6b7280'
+      return [
+        part(0, -spec.d / 2 + edge / 2, spec.w, 0.03, edge, color),
+        part(0, spec.d / 2 - edge / 2, spec.w, 0.03, edge, color),
+        part(-spec.w / 2 + edge / 2, 0, edge, 0.03, spec.d, color),
+        part(spec.w / 2 - edge / 2, 0, edge, 0.03, spec.d, color),
+      ]
+    }
+    case 'rambarde': {
       const post = 0.06
       const bar = 0.04
-      const hx = spec.w / 2 - post / 2
-      const hz = spec.d / 2 - post / 2
-      const rail = '#6b7280'
-      const out = [
-        ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => part(sx * hx, sz * hz, post, spec.h, post, rail))),
+      const rail = spec.color
+      return [
+        part(-spec.w / 2 + post / 2, 0, post, spec.h, post, rail),
+        part(spec.w / 2 - post / 2, 0, post, spec.h, post, rail),
+        part(0, 0, spec.w, bar, bar, rail, spec.h - bar),
+        part(0, 0, spec.w, bar, bar, rail, spec.h * 0.45),
       ]
-      for (const y0 of [spec.h - bar, spec.h * 0.45]) {
-        out.push(part(0, -hz, spec.w, bar, bar, rail, y0), part(0, hz, spec.w, bar, bar, rail, y0))
-        out.push(part(-hx, 0, bar, bar, spec.d, rail, y0), part(hx, 0, bar, bar, spec.d, rail, y0))
-      }
-      return out
     }
     case 'canape': {
       const arm = 0.2

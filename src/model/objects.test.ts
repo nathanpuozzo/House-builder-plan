@@ -295,11 +295,17 @@ describe('tailles réglables', () => {
 describe('trémie (trou dans le sol avec rambarde)', () => {
   const room: Room = { id: 9, name: 'Chambre', type: 'chambre', points: [{ x: 10, y: 10 }, { x: 90, y: 10 }, { x: 90, y: 90 }, { x: 10, y: 90 }] }
 
-  it('a des rambardes : montants et barres autour du trou, pas de dessus', () => {
+  it('la trémie ne dessine plus de rambarde : seulement un liseré au ras du sol', () => {
     const boxes = objectBoxes(obj('tremie'), plan, model)
-    expect(boxes.length).toBeGreaterThanOrEqual(8)
-    const top = Math.max(...boxes.map((b) => b.cy + b.sy / 2))
-    expect(top).toBeCloseTo(OBJECT_SPECS.tremie.h, 1)
+    expect(boxes.length).toBeGreaterThan(0)
+    expect(Math.max(...boxes.map((b) => b.cy + b.sy / 2))).toBeLessThan(0.1)
+  })
+
+  it('une rambarde = 2 montants, une main courante et une lisse basse, sur sa longueur', () => {
+    const boxes = objectBoxes(obj('rambarde'), plan, model)
+    expect(boxes).toHaveLength(4)
+    expect(Math.max(...boxes.map((b) => b.cy + b.sy / 2))).toBeCloseTo(OBJECT_SPECS.rambarde.h, 1)
+    expect(Math.max(...boxes.map((b) => b.sx))).toBeCloseTo(OBJECT_SPECS.rambarde.w, 1)
   })
 
   it('le trou est un rectangle de la taille réglée, centré sur l’objet', () => {

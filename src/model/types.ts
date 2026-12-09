@@ -41,6 +41,7 @@ export interface Room {
 export type ObjectType =
   | 'escalier'
   | 'tremie'
+  | 'rambarde'
   | 'cuisine'
   | 'canape'
   | 'tv'
