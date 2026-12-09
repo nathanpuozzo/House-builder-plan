@@ -67,6 +67,12 @@ Depuis un plan, deux boutons en bas :
 
 **Sur PC (écran large + souris)** : les outils passent dans un panneau à gauche, la 3D est plus nette, et un objet choisi a ses propriétés : longueur, profondeur, hauteur et rotation libre en degrés. Raccourcis : `Suppr` supprime, `R` tourne de 15°, les flèches déplacent de 5 cm (`Maj` : 25 cm), `Ctrl+Z` annule. Les portes, fenêtres et baies vitrées ont une largeur réglable.
 
+### Étages et IA
+
+- **Étages empilés** : dans l'éditeur, « Étage au-dessus de : … » relie un plan à celui du dessous. La 3D montre la pile avec un bouton par niveau et « Tout » ; les niveaux du dessous sont en gris translucide. L'onglet **Calage** (rez en pointillé bleu, glisser ou flèches) aligne l'étage sur le rez.
+- **✨ Créer avec l'IA** : envoie l'image du plan à Claude (modèle Opus) et remplit murs, pièces, ouvertures et objets ; on corrige ensuite à la main (« Annuler » revient en arrière en un pas). Il faut **ta propre clé Anthropic** (bouton « Clé IA ») : elle reste dans le `localStorage` du téléphone, jamais dans les sauvegardes. Chaque appel coûte quelques centimes à ~1 € ; fixe une limite de dépense dans ta console Anthropic.
+- Fichiers : `src/model/floors.ts` (pile), `aiKey.ts` (clé), `aiModel.ts` (schéma, consigne, conversion), `aiCall.ts` (appel, SDK chargé seulement à ce moment), `AiPanel.tsx`.
+
 Les positions sont gardées en pourcentage de l'image du plan, comme les tâches : de futurs calques (électricité…) pourront s'y superposer. La 3D (three.js) ne se charge qu'à l'ouverture de la vue.
 
 | Fichier | Rôle |

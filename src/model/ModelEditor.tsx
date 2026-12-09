@@ -10,6 +10,10 @@ import { addWall, removeWall, snapPoint, wallAt } from './geometry'
 import { addObject, effectiveSize, isStackable, isSupport, moveObject, objectAt, OBJECT_SPECS, removeObject, rotateObject, updateObject } from './objects'
 import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, removeOpening, setOpeningWidth } from './openings'
 import { MeterField } from './MeterField'
+import { AiPanel } from './AiPanel'
+import { loadAiKey } from './aiKey'
+import { AI_ERROR_MESSAGES, askAiForModel, kindOfError } from './aiCall'
+import { modelFromAi } from './aiModel'
 import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
 import { snapPlacement } from './snap'
 import { saveFloorOf, saveFloorOffset, saveModel } from './store'
@@ -45,6 +49,10 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const [selectedOpening, setSelectedOpening] = useState<number | undefined>(undefined)
   const [plans, setPlans] = useState<FloorPlan[]>([])
   const [floorOf, setFloorOf] = useState<number | undefined>(plan.floorOf)
+  const [aiPanel, setAiPanel] = useState(false)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiMessage, setAiMessage] = useState<string | undefined>(undefined)
+  const aiAbort = useRef<AbortController | undefined>(undefined)
   const [offset, setOffset] = useState<{ x: number; z: number }>(plan.floorOffset ?? { x: 0, z: 0 })
   const offsetRef = useRef(offset)
   const calageDrag = useRef<{ pct: Point; offset: { x: number; z: number } } | undefined>(undefined)
@@ -151,6 +159,32 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     setCanUndo(true)
     setModel(next)
     void saveModel(plan.id, next)
+  }
+
+  /** Demande à l'IA de créer la maquette depuis l'image ; un seul pas d'historique, « Annuler » revient en arrière. */
+  async function createWithAi() {
+    const key = loadAiKey()
+    if (!key) {
+      setAiPanel(true)
+      return
+    }
+    const hasContent = model.walls.length + model.rooms.length + model.objects.length > 0
+    if (hasContent && !(await confirmDialog('Remplacer la maquette actuelle par celle de l’IA ? (Tu pourras annuler.)', 'Remplacer'))) return
+    const controller = new AbortController()
+    aiAbort.current = controller
+    setAiBusy(true)
+    setAiMessage(undefined)
+    try {
+      const response = await askAiForModel(plan.image, key, controller.signal)
+      const next = modelFromAi(response, { widthMeters: base?.model?.widthMeters })
+      commit(next)
+      setAiMessage(`L’IA a placé ${next.walls.length} murs, ${next.rooms.length} pièces et ${next.objects.length} objets. Vérifie et corrige à la main si besoin.`)
+    } catch (e) {
+      setAiMessage(AI_ERROR_MESSAGES[kindOfError(e)])
+    } finally {
+      aiAbort.current = undefined
+      setAiBusy(false)
+    }
   }
 
   function undo() {
@@ -347,6 +381,19 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           <button className={'chip' + (tab === 'ouvertures' ? ' active' : '')} onClick={() => switchTab('ouvertures')}>Ouvertures</button>
           {base && <button className={'chip' + (tab === 'calage' ? ' active' : '')} onClick={() => switchTab('calage')}>Calage</button>}
         </div>
+        <div className="chips">
+          <button className="chip" disabled={aiBusy} onClick={() => void createWithAi()}>✨ Créer avec l’IA</button>
+          <button className="chip" onClick={undo} disabled={!canUndo}>↩ Annuler</button>
+          <button className="chip" onClick={() => setAiPanel(true)}>Clé IA</button>
+        </div>
+        {aiBusy && (
+          <div className="ai-banner">
+            <span>L’IA regarde ton plan… (jusqu’à 1 à 2 minutes)</span>
+            <button className="chip" onClick={() => aiAbort.current?.abort()}>Arrêter</button>
+          </div>
+        )}
+        {aiMessage && !aiBusy && <p className="editor-hint ai-result">{aiMessage}</p>}
+        {aiPanel && <AiPanel onClose={() => setAiPanel(false)} />}
         {tab === 'murs' ? (
           <>
         <div className="chips">
@@ -361,7 +408,6 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           </button>
         </div>
         <div className="chips">
-          <button className="chip" onClick={undo} disabled={!canUndo}>↩ Annuler</button>
           <button className="chip" onClick={() => setAnchor(undefined)} disabled={!anchor}>Terminer</button>
         </div>
         {base ? (

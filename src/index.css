@@ -792,6 +792,23 @@ body {
   border: 2px solid #a8a29e;
 }
 
+.ai-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fef3c7;
+  font-size: 16px;
+}
+
+.ai-result {
+  background: #ecfccb;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
 .ai-steps {
   margin: 0;
   padding-left: 22px;
