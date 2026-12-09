@@ -2,7 +2,7 @@ import type { Plan } from '../db'
 import { DEFAULT_WALL_HEIGHT_METERS, emptyModel, type PlanModel, type PlanSize } from './types'
 
 /** Ce qu'il faut d'un plan pour savoir à quel étage il est. */
-export type FloorPlan = Pick<Plan, 'id' | 'name' | 'width' | 'height' | 'model' | 'floorOf' | 'createdAt'>
+export type FloorPlan = Pick<Plan, 'id' | 'name' | 'width' | 'height' | 'model' | 'floorOf' | 'floorOffset' | 'createdAt'>
 
 /** Vrai si suivre « étage au-dessus de » depuis ce plan revient sur lui-même. */
 function inLoop(plans: FloorPlan[], id: number): boolean {
@@ -81,6 +81,14 @@ export interface StackLevel<P extends FloorPlan = FloorPlan> {
   size: PlanSize
   model: PlanModel
   offsetY: number
+  /** Décalage horizontal (mètres) par rapport au rez : x vers la droite, z vers le bas du plan. */
+  shift: { x: number; z: number }
+}
+
+/** Convertit un décalage en mètres en pourcentages de l'image (largeur de la maison = `widthMeters`). */
+export function offsetToPercent(offset: { x: number; z: number }, size: PlanSize, widthMeters: number): { x: number; y: number } {
+  const mpp = widthMeters / size.width
+  return { x: (offset.x / (size.width * mpp)) * 100, y: (offset.z / (size.height * mpp)) * 100 }
 }
 
 /**
@@ -93,10 +101,12 @@ export function stackLevels<P extends FloorPlan>(stack: P[]): StackLevel<P>[] {
   const baseModel = base.model ?? emptyModel()
   const size = { width: base.width, height: base.height }
   let offsetY = 0
+  let shift = { x: 0, z: 0 }
   return stack.map((plan, i) => {
     const own = plan.model ?? emptyModel()
     const model = i === 0 ? own : { ...own, widthMeters: baseModel.widthMeters }
-    const level = { plan, size, model, offsetY }
+    if (i > 0) shift = { x: shift.x + (plan.floorOffset?.x ?? 0), z: shift.z + (plan.floorOffset?.z ?? 0) }
+    const level = { plan, size, model, offsetY, shift }
     offsetY += own.wallHeightMeters ?? DEFAULT_WALL_HEIGHT_METERS
     return level
   })

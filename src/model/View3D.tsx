@@ -80,7 +80,7 @@ export function View3D({
   const stack: StackLevel<Plan>[] =
     levels && levels.length > 0
       ? levels
-      : [{ plan, size: { width: plan.width, height: plan.height }, model: plan.model ?? emptyModel(), offsetY: 0 }]
+      : [{ plan, size: { width: plan.width, height: plan.height }, model: plan.model ?? emptyModel(), offsetY: 0, shift: { x: 0, z: 0 } }]
   const openIndex = Math.max(0, stack.findIndex((l) => l.plan.id === plan.id))
   const model = stack[openIndex].model
   const hasWalls = stack.some((l) => l.model.walls.length > 0)
@@ -172,7 +172,7 @@ export function View3D({
       // Chaque niveau dans son groupe, posé à sa hauteur ; on garde de quoi le griser
       const levelParts = levelsList.map((level) => {
         const group = new THREE.Group()
-        group.position.y = level.offsetY
+        group.position.set(level.shift.x, level.offsetY, level.shift.z)
         scene.add(group)
         return {
           group,
@@ -327,7 +327,7 @@ export function View3D({
       function setPins(list: TaskWithStatus[]) {
         clearPins()
         for (const task of list) {
-          const pos = pinPosition(task, open.size, open.model, open.offsetY)
+          const pos = pinPosition(task, open.size, open.model, open.offsetY, open.shift)
           const color = STATUS_COLOR[task.status]
           const sphereMaterial = new THREE.MeshBasicMaterial({ color })
           const sphere = new THREE.Mesh(pinSphere, sphereMaterial)

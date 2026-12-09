@@ -10,3 +10,8 @@ export async function saveModel(planId: number, model: PlanModel): Promise<void>
 export async function saveFloorOf(planId: number, belowId: number | undefined): Promise<void> {
   await db.plans.update(planId, { floorOf: belowId })
 }
+
+/** Enregistre le décalage (mètres) de cet étage par rapport au plan du dessous. */
+export async function saveFloorOffset(planId: number, offset: { x: number; z: number }): Promise<void> {
+  await db.plans.update(planId, { floorOffset: offset })
+}

@@ -638,6 +638,14 @@ body {
   stroke-width: 3px;
 }
 
+.below-wall {
+  vector-effect: non-scaling-stroke;
+  stroke: #0ea5e9;
+  stroke-width: 3px;
+  stroke-opacity: 0.75;
+  stroke-dasharray: 8 6;
+}
+
 .endpoint {
   position: absolute;
   width: 14px;

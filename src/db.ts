@@ -11,6 +11,8 @@ export interface Plan {
   model?: PlanModel
   /** Identifiant du plan juste en dessous quand ce plan est un étage (absent = rez ou plan seul) */
   floorOf?: number
+  /** Décalage de cet étage par rapport au plan du dessous, en mètres (x vers la droite, z vers le bas) */
+  floorOffset?: { x: number; z: number }
   createdAt: number
 }
 

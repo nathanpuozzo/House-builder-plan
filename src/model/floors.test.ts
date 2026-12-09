@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canStackOn, levelOf, stackLevels, stackOf, type FloorPlan } from './floors'
+import { canStackOn, levelOf, offsetToPercent, stackLevels, stackOf, type FloorPlan } from './floors'
 import { emptyModel } from './types'
 
 const plan = (id: number, floorOf?: number, createdAt = id, widthMeters = 12): FloorPlan => ({
@@ -71,5 +71,30 @@ describe('stackLevels', () => {
     const levels = stackLevels([{ ...plan(1), model: undefined }, plan(2, 1)])
     expect(levels[1].offsetY).toBe(2.5)
     expect(levels[0].model.walls).toEqual([])
+  })
+})
+
+describe('décalage d’un étage', () => {
+  it('le rez n’est jamais décalé, l’étage prend son décalage en mètres', () => {
+    const rez = plan(1)
+    const etage = { ...plan(2, 1), floorOffset: { x: 1.5, z: -2 } }
+    const levels = stackLevels([rez, etage])
+    expect(levels[0].shift).toEqual({ x: 0, z: 0 })
+    expect(levels[1].shift).toEqual({ x: 1.5, z: -2 })
+  })
+
+  it('sans décalage enregistré, l’étage est à zéro', () => {
+    expect(stackLevels([plan(1), plan(2, 1)])[1].shift).toEqual({ x: 0, z: 0 })
+  })
+
+  it('les décalages s’additionnent d’étage en étage', () => {
+    const levels = stackLevels([plan(1), { ...plan(2, 1), floorOffset: { x: 1, z: 1 } }, { ...plan(3, 2), floorOffset: { x: 2, z: 0 } }])
+    expect(levels[2].shift).toEqual({ x: 3, z: 1 })
+  })
+
+  it('offsetToPercent : 1,2 m sur une image de 12 m de large = 10 % ; l’axe vertical suit le rapport de l’image', () => {
+    const p = offsetToPercent({ x: 1.2, z: 0.6 }, { width: 1000, height: 500 }, 12)
+    expect(p.x).toBeCloseTo(10)
+    expect(p.y).toBeCloseTo(10) // image de 12 m x 6 m : 0,6 m = 10 %
   })
 })

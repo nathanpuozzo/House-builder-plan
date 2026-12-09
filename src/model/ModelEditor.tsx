@@ -12,13 +12,13 @@ import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, remov
 import { MeterField } from './MeterField'
 import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
 import { snapPlacement } from './snap'
-import { saveFloorOf, saveModel } from './store'
-import { canStackOn, stackOf, type FloorPlan } from './floors'
+import { saveFloorOf, saveFloorOffset, saveModel } from './store'
+import { canStackOn, offsetToPercent, stackOf, type FloorPlan } from './floors'
 import { db } from '../db'
 import { emptyModel, type ObjectType, type OpeningKind, type PlanModel, type Point, type RoomType, type Rotation, type WallKind } from './types'
 
 /** Onglets de l'éditeur (étendu aux pièces et aux objets dans les tâches suivantes). */
-export type EditorTab = 'murs' | 'pieces' | 'objets' | 'ouvertures'
+export type EditorTab = 'murs' | 'pieces' | 'objets' | 'ouvertures' | 'calage'
 
 const WIDTH_CHOICES = [8, 10, 12, 15, 20]
 const HISTORY_LIMIT = 50
@@ -45,13 +45,58 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const [selectedOpening, setSelectedOpening] = useState<number | undefined>(undefined)
   const [plans, setPlans] = useState<FloorPlan[]>([])
   const [floorOf, setFloorOf] = useState<number | undefined>(plan.floorOf)
+  const [offset, setOffset] = useState<{ x: number; z: number }>(plan.floorOffset ?? { x: 0, z: 0 })
+  const offsetRef = useRef(offset)
+  const calageDrag = useRef<{ pct: Point; offset: { x: number; z: number } } | undefined>(undefined)
   const dragging = useRef<{ id: number; before: PlanModel; latest: PlanModel } | undefined>(undefined)
   const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(
     plan.width,
     plan.height,
     handleTap,
-    tab === 'objets' ? { at: grabObject, drag: dragObject, drop: dropObject } : undefined,
+    tab === 'objets'
+      ? { at: grabObject, drag: dragObject, drop: dropObject }
+      : tab === 'calage'
+        ? { at: grabCalage, drag: dragCalage, drop: dropCalage }
+        : undefined,
   )
+
+  function changeOffset(next: { x: number; z: number }) {
+    offsetRef.current = next
+    setOffset(next)
+  }
+
+  /** Calage : appui prolongé puis glisser, le rez (en bleu) suit le doigt. */
+  function grabCalage(pos: { x: number; y: number }): boolean {
+    const pct = screenToPercent(view, w, h, pos.x, pos.y)
+    if (!pct) return false
+    calageDrag.current = { pct, offset: offsetRef.current }
+    return true
+  }
+
+  function dragCalage(pos: { x: number; y: number }) {
+    const d = calageDrag.current
+    const pct = screenToPercent(view, w, h, pos.x, pos.y)
+    if (!d || !pct) return
+    const heightMeters = (model.widthMeters * plan.height) / plan.width
+    // le rez suit le doigt : l'étage, lui, se décale dans l'autre sens
+    changeOffset({
+      x: d.offset.x - ((pct.x - d.pct.x) / 100) * model.widthMeters,
+      z: d.offset.z - ((pct.y - d.pct.y) / 100) * heightMeters,
+    })
+  }
+
+  function dropCalage() {
+    calageDrag.current = undefined
+    void saveFloorOffset(plan.id, offsetRef.current)
+  }
+
+  /** Boutons du calage : le rez bleu se déplace de `meters` dans la direction choisie. */
+  function nudge(dx: number, dz: number) {
+    const next = { x: offsetRef.current.x - dx, z: offsetRef.current.z - dz }
+    changeOffset(next)
+    void saveFloorOffset(plan.id, next)
+  }
+
 
   /** Appui prolongé (ou clic souris) sur un objet : on l'attrape pour le déplacer. */
   function grabObject(pos: { x: number; y: number }): boolean {
@@ -119,6 +164,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   }
 
   function handleTap(pos: { x: number; y: number }) {
+    if (tab === 'calage') return
     const pct = screenToPercent(view, w, h, pos.x, pos.y)
     if (!pct) return // hors du plan
     // Rayon voulu en pixels d'écran → en pixels de l'image
@@ -194,6 +240,8 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const others = plans.map((p) => (p.id === plan.id ? { ...p, floorOf } : p))
   const stack = stackOf(others, plan.id)
   const base = stack[0] && stack[0].id !== plan.id ? stack[0] : undefined
+  // le plan du dessous, tel qu'il se placerait sur ce plan-ci (en %), pour caler et tracer par-dessus
+  const belowShift = base ? offsetToPercent(offset, { width: base.width, height: base.height }, base.model?.widthMeters ?? model.widthMeters) : undefined
 
   /** Déclare ce plan comme étage d'un autre : il reprend la largeur en mètres de ce plan, pour se poser pile dessus. */
   async function setFloor(belowId: number | undefined) {
@@ -297,6 +345,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           <button className={'chip' + (tab === 'pieces' ? ' active' : '')} onClick={() => switchTab('pieces')}>Pièces</button>
           <button className={'chip' + (tab === 'objets' ? ' active' : '')} onClick={() => switchTab('objets')}>Objets</button>
           <button className={'chip' + (tab === 'ouvertures' ? ' active' : '')} onClick={() => switchTab('ouvertures')}>Ouvertures</button>
+          {base && <button className={'chip' + (tab === 'calage' ? ' active' : '')} onClick={() => switchTab('calage')}>Calage</button>}
         </div>
         {tab === 'murs' ? (
           <>
@@ -342,6 +391,36 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
               ))}
           </div>
         )}
+          </>
+        ) : tab === 'calage' && base ? (
+          <>
+            <p className="editor-hint">Le rez est en bleu pointillé : fais-le coïncider avec ton étage.</p>
+            <div className="chips">
+              <span className="editor-label">10 cm :</span>
+              <button className="chip" aria-label="10 cm à gauche" onClick={() => nudge(-0.1, 0)}>◀</button>
+              <button className="chip" aria-label="10 cm à droite" onClick={() => nudge(0.1, 0)}>▶</button>
+              <button className="chip" aria-label="10 cm vers le haut" onClick={() => nudge(0, -0.1)}>▲</button>
+              <button className="chip" aria-label="10 cm vers le bas" onClick={() => nudge(0, 0.1)}>▼</button>
+            </div>
+            <div className="chips">
+              <span className="editor-label">1 m :</span>
+              <button className="chip" aria-label="1 m à gauche" onClick={() => nudge(-1, 0)}>◀</button>
+              <button className="chip" aria-label="1 m à droite" onClick={() => nudge(1, 0)}>▶</button>
+              <button className="chip" aria-label="1 m vers le haut" onClick={() => nudge(0, -1)}>▲</button>
+              <button className="chip" aria-label="1 m vers le bas" onClick={() => nudge(0, 1)}>▼</button>
+            </div>
+            <div className="chips">
+              <button
+                className="chip"
+                disabled={offset.x === 0 && offset.z === 0}
+                onClick={() => {
+                  changeOffset({ x: 0, z: 0 })
+                  void saveFloorOffset(plan.id, { x: 0, z: 0 })
+                }}
+              >
+                Remettre à zéro
+              </button>
+            </div>
           </>
         ) : tab === 'ouvertures' ? (
           <>
@@ -456,6 +535,16 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           >
             <img src={url} alt={plan.name} draggable={false} />
             <svg className="wall-layer" viewBox="0 0 100 100" preserveAspectRatio="none">
+              {base && belowShift && (base.model?.walls ?? []).map((wl) => (
+                <line
+                  key={'dessous' + wl.id}
+                  className="below-wall"
+                  x1={wl.x1 - belowShift.x}
+                  y1={wl.y1 - belowShift.y}
+                  x2={wl.x2 - belowShift.x}
+                  y2={wl.y2 - belowShift.y}
+                />
+              ))}
               {model.rooms.map((r) => (
                 <polygon
                   key={r.id}
@@ -538,7 +627,9 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       </div>
 
       <p className="viewer-hint">
-        {tab === 'ouvertures'
+        {tab === 'calage'
+          ? 'Appui prolongé puis glisse : le rez bleu suit ton doigt'
+          : tab === 'ouvertures'
           ? 'Touchez un mur pour y poser la porte, la fenêtre ou la baie'
           : tab === 'objets'
           ? 'Choisissez un objet, puis touchez le plan pour le placer'

@@ -37,6 +37,13 @@ describe('conversion plan → mètres', () => {
     const p = pinPosition({ x: 50, y: 50 }, { width: 1000, height: 500 }, model, 2.5)
     expect(p.y).toBeCloseTo(5.3)
   })
+
+  it('sur un étage décalé, l’épingle suit le décalage', () => {
+    const model = { ...emptyModel(), widthMeters: 10 }
+    const p = pinPosition({ x: 50, y: 50 }, { width: 1000, height: 500 }, model, 2.5, { x: 1, z: -0.5 })
+    expect(p.x).toBeCloseTo(6)
+    expect(p.z).toBeCloseTo(2)
+  })
 })
 
 describe('wallBox', () => {
