@@ -51,6 +51,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const [plans, setPlans] = useState<FloorPlan[]>([])
   const [floorOf, setFloorOf] = useState<number | undefined>(plan.floorOf)
   const [aiPanel, setAiPanel] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
   const [aiMessage, setAiMessage] = useState<string | undefined>(undefined)
   const aiAbort = useRef<AbortController | undefined>(undefined)
@@ -367,26 +368,20 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     { key: `${wall.id}b`, x: wall.x2, y: wall.y2 },
   ])
 
+  const undoChip = (
+    <button className="chip" onClick={undo} disabled={!canUndo}>↩ Annuler</button>
+  )
+
   return (
-    <div className="viewer">
-      <div className="viewer-bar">
+    <div className="viewer editor">
+      <div className="viewer-bar editor-top">
         <button className="btn" onClick={onClose}>← Fermer</button>
-        <strong className="viewer-title">Murs et pièces</strong>
+        <strong className="viewer-title">Maquette</strong>
+        <button className="btn ai-btn" disabled={aiBusy} onClick={() => void createWithAi()}>✨ IA</button>
+        <button className="btn icon settings-btn" aria-label="Réglages" onClick={() => setSettingsOpen(!settingsOpen)}>⋯</button>
       </div>
 
-      <div className="editor-tools">
-        <div className="chips tabs">
-          <button className={'chip' + (tab === 'murs' ? ' active' : '')} onClick={() => switchTab('murs')}>Murs</button>
-          <button className={'chip' + (tab === 'pieces' ? ' active' : '')} onClick={() => switchTab('pieces')}>Pièces</button>
-          <button className={'chip' + (tab === 'objets' ? ' active' : '')} onClick={() => switchTab('objets')}>Objets</button>
-          <button className={'chip' + (tab === 'ouvertures' ? ' active' : '')} onClick={() => switchTab('ouvertures')}>Ouvertures</button>
-          {base && <button className={'chip' + (tab === 'calage' ? ' active' : '')} onClick={() => switchTab('calage')}>Calage</button>}
-        </div>
-        <div className="chips">
-          <button className="chip" disabled={aiBusy} onClick={() => void createWithAi()}>✨ Créer avec l’IA</button>
-          <button className="chip" onClick={undo} disabled={!canUndo}>↩ Annuler</button>
-          <button className="chip" onClick={() => setAiPanel(true)}>Clé IA</button>
-        </div>
+      <div className="editor-ai">
         {aiBusy && (
           <div className="ai-banner">
             <span>L’IA regarde ton plan… (jusqu’à 1 à 2 minutes)</span>
@@ -395,22 +390,11 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
         )}
         {aiMessage && !aiBusy && <p className="editor-hint ai-result">{aiMessage}</p>}
         {aiPanel && <AiPanel onClose={() => setAiPanel(false)} />}
-        {tab === 'murs' ? (
-          <>
-        <div className="chips">
-          <button className={'chip' + (kind === 'mur' && !erasing ? ' active' : '')} onClick={() => { setKind('mur'); setErasing(false) }}>
-            Mur
-          </button>
-          <button className={'chip' + (kind === 'cloison' && !erasing ? ' active' : '')} onClick={() => { setKind('cloison'); setErasing(false) }}>
-            Cloison
-          </button>
-          <button className={'chip' + (erasing ? ' active' : '')} onClick={() => { setErasing(!erasing); setAnchor(undefined) }}>
-            🗑 Effacer
-          </button>
-        </div>
-        <div className="chips">
-          <button className="chip" onClick={() => setAnchor(undefined)} disabled={!anchor}>Terminer</button>
-        </div>
+      </div>
+
+      {settingsOpen && <div className="sheet-backdrop" onClick={() => setSettingsOpen(false)} />}
+      <div className={'settings-sheet' + (settingsOpen ? ' open' : '')}>
+        <p className="editor-label settings-title">Réglages</p>
         {base ? (
           <p className="editor-hint">Largeur reprise de « {base.name} » ({model.widthMeters} m).</p>
         ) : (
@@ -438,40 +422,53 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
               ))}
           </div>
         )}
-          </>
+        <div className="chips">
+          <button className="chip" onClick={() => setAiPanel(true)}>Clé IA</button>
+        </div>
+      </div>
+
+      <div className="editor-tools">
+        {tab === 'murs' ? (
+          <div className="chips">
+            {undoChip}
+            <button className={'chip' + (kind === 'mur' && !erasing ? ' active' : '')} onClick={() => { setKind('mur'); setErasing(false) }}>
+              Mur
+            </button>
+            <button className={'chip' + (kind === 'cloison' && !erasing ? ' active' : '')} onClick={() => { setKind('cloison'); setErasing(false) }}>
+              Cloison
+            </button>
+            <button className={'chip' + (erasing ? ' active' : '')} onClick={() => { setErasing(!erasing); setAnchor(undefined) }}>
+              🗑 Effacer
+            </button>
+            <button className="chip" onClick={() => setAnchor(undefined)} disabled={!anchor}>Terminer</button>
+          </div>
         ) : tab === 'calage' && base ? (
-          <>
-            <p className="editor-hint">Le rez est en bleu pointillé : fais-le coïncider avec ton étage.</p>
-            <div className="chips">
-              <span className="editor-label">10 cm :</span>
-              <button className="chip" aria-label="10 cm à gauche" onClick={() => nudge(-0.1, 0)}>◀</button>
-              <button className="chip" aria-label="10 cm à droite" onClick={() => nudge(0.1, 0)}>▶</button>
-              <button className="chip" aria-label="10 cm vers le haut" onClick={() => nudge(0, -0.1)}>▲</button>
-              <button className="chip" aria-label="10 cm vers le bas" onClick={() => nudge(0, 0.1)}>▼</button>
-            </div>
-            <div className="chips">
-              <span className="editor-label">1 m :</span>
-              <button className="chip" aria-label="1 m à gauche" onClick={() => nudge(-1, 0)}>◀</button>
-              <button className="chip" aria-label="1 m à droite" onClick={() => nudge(1, 0)}>▶</button>
-              <button className="chip" aria-label="1 m vers le haut" onClick={() => nudge(0, -1)}>▲</button>
-              <button className="chip" aria-label="1 m vers le bas" onClick={() => nudge(0, 1)}>▼</button>
-            </div>
-            <div className="chips">
-              <button
-                className="chip"
-                disabled={offset.x === 0 && offset.z === 0}
-                onClick={() => {
-                  changeOffset({ x: 0, z: 0 })
-                  void saveFloorOffset(plan.id, { x: 0, z: 0 })
-                }}
-              >
-                Remettre à zéro
-              </button>
-            </div>
-          </>
+          <div className="chips">
+            <span className="editor-label">10 cm</span>
+            <button className="chip" aria-label="10 cm à gauche" onClick={() => nudge(-0.1, 0)}>◀</button>
+            <button className="chip" aria-label="10 cm à droite" onClick={() => nudge(0.1, 0)}>▶</button>
+            <button className="chip" aria-label="10 cm vers le haut" onClick={() => nudge(0, -0.1)}>▲</button>
+            <button className="chip" aria-label="10 cm vers le bas" onClick={() => nudge(0, 0.1)}>▼</button>
+            <span className="editor-label">1 m</span>
+            <button className="chip" aria-label="1 m à gauche" onClick={() => nudge(-1, 0)}>◀</button>
+            <button className="chip" aria-label="1 m à droite" onClick={() => nudge(1, 0)}>▶</button>
+            <button className="chip" aria-label="1 m vers le haut" onClick={() => nudge(0, -1)}>▲</button>
+            <button className="chip" aria-label="1 m vers le bas" onClick={() => nudge(0, 1)}>▼</button>
+            <button
+              className="chip"
+              disabled={offset.x === 0 && offset.z === 0}
+              onClick={() => {
+                changeOffset({ x: 0, z: 0 })
+                void saveFloorOffset(plan.id, { x: 0, z: 0 })
+              }}
+            >
+              Remettre à zéro
+            </button>
+          </div>
         ) : tab === 'ouvertures' ? (
           <>
             <div className="chips">
+              {undoChip}
               {(Object.keys(OPENING_SPECS) as OpeningKind[]).map((k) => (
                 <button key={k} className={'chip' + (openKind === k ? ' active' : '')} onClick={() => setOpenKind(k)}>
                   {OPENING_SPECS[k].label}
@@ -504,6 +501,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
               ))}
             </div>
             <div className="chips">
+              {undoChip}
               <button className="chip" disabled={selectedObj === undefined} onClick={() => selectedObj !== undefined && commit(rotateObject(model, selectedObj))}>
                 ↻ Tourner
               </button>
@@ -533,7 +531,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
         ) : naming ? (
           <>
             <p className="editor-label">Quelle pièce est-ce ?</p>
-            <div className="chips">
+            <div className="chips wrap">
               {ROOM_PRESETS.map((r) => (
                 <button key={r.type} className="chip" onClick={() => finishRoom(r.type, r.label)}>{r.label}</button>
               ))}
@@ -552,28 +550,23 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
             </div>
           </>
         ) : (
-          <>
-            <div className="chips">
-              <button className="chip" onClick={() => setCorners(corners.slice(0, -1))} disabled={corners.length === 0}>
-                ↩ Retirer le dernier point
+          <div className="chips">
+            <button className="chip" onClick={() => setCorners(corners.slice(0, -1))} disabled={corners.length === 0}>
+              ↩ Dernier point
+            </button>
+            <button className="chip" onClick={() => setNaming(true)} disabled={corners.length < 3}>
+              ✓ Terminer la pièce
+            </button>
+            {model.rooms.map((r) => (
+              <button key={r.id} className="chip" onClick={() => void deleteRoom(r.id, r.name)}>
+                🗑 {r.name}
               </button>
-              <button className="chip" onClick={() => setNaming(true)} disabled={corners.length < 3}>
-                ✓ Terminer la pièce
-              </button>
-            </div>
-            {model.rooms.length > 0 && (
-              <div className="chips widths">
-                {model.rooms.map((r) => (
-                  <button key={r.id} className="chip" onClick={() => void deleteRoom(r.id, r.name)}>
-                    🗑 {r.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
+            ))}
+          </div>
         )}
       </div>
 
+      <div className="editor-plan">
       <div ref={box} className="viewer-area" {...handlers}>
         {url && w > 0 && (
           <div
@@ -674,6 +667,8 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           </div>
         )}
       </div>
+      <ZoomBar floating zoomBy={zoomBy} recenter={recenter} />
+      </div>
 
       <p className="viewer-hint">
         {tab === 'calage'
@@ -694,7 +689,13 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
             ? 'Touchez le point suivant du mur'
             : 'Touchez le point de départ d’un mur'}
       </p>
-      <ZoomBar zoomBy={zoomBy} recenter={recenter} />
+      <div className="chips tabs editor-tabs">
+        <button className={'chip' + (tab === 'murs' ? ' active' : '')} onClick={() => switchTab('murs')}>Murs</button>
+        <button className={'chip' + (tab === 'pieces' ? ' active' : '')} onClick={() => switchTab('pieces')}>Pièces</button>
+        <button className={'chip' + (tab === 'objets' ? ' active' : '')} onClick={() => switchTab('objets')}>Objets</button>
+        <button className={'chip' + (tab === 'ouvertures' ? ' active' : '')} onClick={() => switchTab('ouvertures')}>Ouvertures</button>
+        {base && <button className={'chip' + (tab === 'calage' ? ' active' : '')} onClick={() => switchTab('calage')}>Calage</button>}
+      </div>
     </div>
   )
 }
