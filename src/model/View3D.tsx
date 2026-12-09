@@ -6,7 +6,7 @@ import { useBackButton } from '../backButton'
 import { useBlobUrl } from '../useBlobUrl'
 import { cameraOffset, clampZoom3d, floorColor, frontWallScale, hasWebGL, isDesktopScreen, metersPerPixel, nearestPoint, panTarget, pinPosition, pixelRatioFor, STYLE, toWorld } from './scene3d'
 import { wallPieces } from './openings'
-import { objectBoxes, OBJECT_SPECS } from './objects'
+import { floorHoles, objectBoxes, OBJECT_SPECS } from './objects'
 import { itemOpacity, roomOfPoint, wallTouchesRoom } from './rooms'
 import { DEFAULT_LEGEND, loadLegend, saveLegend, type LegendSettings } from './legend'
 import { emptyModel, type ModelObject, type PlanModel, type PlanSize, type Room, type Wall } from './types'
@@ -234,6 +234,10 @@ export function View3D({
             return new THREE.Vector2(w.x, -w.z) // une fois couché sur le sol, y devient -z
           }),
         )
+        // trémies : trous dans le sol (le shape est dans le repère x, -z)
+        for (const hole of floorHoles(room, model, plan)) {
+          shape.holes.push(new THREE.Path(hole.map((p) => new THREE.Vector2(p.x, -p.z))))
+        }
         const geometry = li === 0 ? new THREE.ShapeGeometry(shape) : new THREE.ExtrudeGeometry(shape, { depth: SLAB_THICKNESS, bevelEnabled: false })
         const color = floorColor(room.type)
         const material = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: FLOOR_OPACITY, depthWrite: false, side: THREE.DoubleSide })

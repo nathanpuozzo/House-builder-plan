@@ -3,6 +3,7 @@ import {
   addObject,
   effectiveSize,
   elevationOf,
+  floorHoles,
   isStackable,
   isSupport,
   moveObject,
@@ -13,7 +14,7 @@ import {
   rotateObject,
   updateObject,
 } from './objects'
-import { emptyModel, type ModelObject } from './types'
+import { emptyModel, type ModelObject, type Room } from './types'
 
 const plan = { width: 1000, height: 500 }
 const model = { ...emptyModel(), widthMeters: 10 }
@@ -288,5 +289,43 @@ describe('tailles réglables', () => {
   it('updateObject borne les tailles entre 0,2 m et 8 m', () => {
     const m = { ...model, objects: [obj('table')] }
     expect(updateObject(m, 1, { size: { w: 20, d: 0.01 } }).objects[0].size).toEqual({ w: 8, d: 0.2 })
+  })
+})
+
+describe('trémie (trou dans le sol avec rambarde)', () => {
+  const room: Room = { id: 9, name: 'Chambre', type: 'chambre', points: [{ x: 10, y: 10 }, { x: 90, y: 10 }, { x: 90, y: 90 }, { x: 10, y: 90 }] }
+
+  it('a des rambardes : montants et barres autour du trou, pas de dessus', () => {
+    const boxes = objectBoxes(obj('tremie'), plan, model)
+    expect(boxes.length).toBeGreaterThanOrEqual(8)
+    const top = Math.max(...boxes.map((b) => b.cy + b.sy / 2))
+    expect(top).toBeCloseTo(OBJECT_SPECS.tremie.h, 1)
+  })
+
+  it('le trou est un rectangle de la taille réglée, centré sur l’objet', () => {
+    const t = { ...obj('tremie'), size: { w: 1, d: 2 } }
+    const [hole] = floorHoles(room, { ...model, objects: [t] }, plan)
+    expect(hole).toHaveLength(4)
+    const xs = hole.map((p) => p.x)
+    const zs = hole.map((p) => p.z)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(1)
+    expect(Math.max(...zs) - Math.min(...zs)).toBeCloseTo(2)
+    expect((Math.max(...xs) + Math.min(...xs)) / 2).toBeCloseTo(5) // 50 % de 10 m
+  })
+
+  it('la rotation de 90° échange largeur et profondeur', () => {
+    const t = { ...obj('tremie', 90), size: { w: 1, d: 2 } }
+    const [hole] = floorHoles(room, { ...model, objects: [t] }, plan)
+    const xs = hole.map((p) => p.x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(2)
+  })
+
+  it('une trémie qui sort de la pièce ne perce pas le sol', () => {
+    const dehors = { ...obj('tremie'), x: 12, y: 50 }
+    expect(floorHoles(room, { ...model, objects: [dehors] }, plan)).toEqual([])
+  })
+
+  it('les autres objets ne percent rien', () => {
+    expect(floorHoles(room, { ...model, objects: [obj('lit')] }, plan)).toEqual([])
   })
 })

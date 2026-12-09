@@ -1,11 +1,13 @@
 import { toPixels } from './geometry'
+import { pointInPolygon } from './rooms'
 import type { Box } from './scene3d'
 import { toWorld } from './scene3d'
-import type { ModelObject, ObjectType, PlanModel, PlanSize, Point, Rotation } from './types'
+import type { ModelObject, ObjectType, PlanModel, PlanSize, Point, Room, Rotation } from './types'
 
 /** Dimensions indicatives (mètres) : largeur (x local), profondeur (z local), hauteur. */
 export const OBJECT_SPECS: Record<ObjectType, { label: string; w: number; d: number; h: number; color: string }> = {
   escalier: { label: 'Escalier', w: 1.0, d: 2.8, h: 2.5, color: '#a16207' },
+  tremie: { label: 'Trémie', w: 1.0, d: 2.0, h: 1.0, color: '#9ca3af' },
   cuisine: { label: 'Cuisine', w: 2.4, d: 0.6, h: 0.9, color: '#f59e0b' },
   canape: { label: 'Canapé', w: 2.0, d: 0.9, h: 0.8, color: '#10b981' },
   tv: { label: 'TV', w: 1.2, d: 0.4, h: 0.6, color: '#1f2937' },
@@ -89,6 +91,22 @@ export function objectBoxes(obj: ModelObject, plan: PlanSize, model: PlanModel):
       return Array.from({ length: STAIR_STEPS }, (_, i) =>
         part(0, -spec.d / 2 + (i + 0.5) * stepDepth, spec.w, (spec.h * (i + 1)) / STAIR_STEPS, stepDepth),
       )
+    }
+    case 'tremie': {
+      // rambarde autour du trou : 4 montants, une main courante et une lisse basse sur chaque côté
+      const post = 0.06
+      const bar = 0.04
+      const hx = spec.w / 2 - post / 2
+      const hz = spec.d / 2 - post / 2
+      const rail = '#6b7280'
+      const out = [
+        ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => part(sx * hx, sz * hz, post, spec.h, post, rail))),
+      ]
+      for (const y0 of [spec.h - bar, spec.h * 0.45]) {
+        out.push(part(0, -hz, spec.w, bar, bar, rail, y0), part(0, hz, spec.w, bar, bar, rail, y0))
+        out.push(part(-hx, 0, bar, bar, spec.d, rail, y0), part(hx, 0, bar, bar, spec.d, rail, y0))
+      }
+      return out
     }
     case 'canape': {
       const arm = 0.2
@@ -279,4 +297,29 @@ export function updateObject(
       return next
     }),
   }
+}
+
+/** Trous à percer dans le sol d'une pièce : les trémies entièrement dedans, en coins (mètres, repère du plan). */
+export function floorHoles(room: Room, model: PlanModel, plan: PlanSize): { x: number; z: number }[][] {
+  const polygon = room.points.map((p) => {
+    const w = toWorld(p, plan, model.widthMeters)
+    return { x: w.x, y: w.z }
+  })
+  const holes: { x: number; z: number }[][] = []
+  for (const obj of model.objects) {
+    if (obj.type !== 'tremie') continue
+    const { w, d } = effectiveSize(obj)
+    const c = toWorld(obj, plan, model.widthMeters)
+    const rotY = (-obj.rotation * Math.PI) / 180
+    const cos = Math.cos(rotY)
+    const sin = Math.sin(rotY)
+    const corners = [
+      [-w / 2, -d / 2],
+      [w / 2, -d / 2],
+      [w / 2, d / 2],
+      [-w / 2, d / 2],
+    ].map(([lx, lz]) => ({ x: c.x + lx * cos + lz * sin, z: c.z - lx * sin + lz * cos }))
+    if (corners.every((p) => pointInPolygon({ x: p.x, y: p.z }, polygon))) holes.push(corners)
+  }
+  return holes
 }
