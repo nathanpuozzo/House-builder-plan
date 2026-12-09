@@ -1062,6 +1062,23 @@ body {
   min-height: 48px;
 }
 
+.editor .size-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 8px;
+}
+
+.editor .size-row > label,
+.editor .size-row > span {
+  flex: none;
+  min-width: 120px;
+}
+
+.editor .size-row input {
+  min-height: 44px;
+  width: 100%;
+}
+
 /* Version PC (écran large avec souris) : outils dans un panneau à gauche, plan / 3D en grand à droite */
 @media (min-width: 900px) and (pointer: fine) {
   .viewer {

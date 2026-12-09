@@ -67,6 +67,10 @@ Depuis un plan, deux boutons en bas :
 
 **Sur PC (écran large + souris)** : les outils passent dans un panneau à gauche, la 3D est plus nette, et un objet choisi a ses propriétés : longueur, profondeur, hauteur et rotation libre en degrés. Raccourcis : `Suppr` supprime, `R` tourne de 15°, les flèches déplacent de 5 cm (`Maj` : 25 cm), `Ctrl+Z` annule. Les portes, fenêtres et baies vitrées ont une largeur réglable.
 
+### Éditeur sur GSM
+
+Le plan prend l'écran ; en bas, une rangée d'outils et les onglets Murs · Pièces · Objets · Ouvertures (· Calage). En haut, « ✨ IA » et « ⋯ » (Réglages : largeur de maison, étage au-dessus de, clé IA). Les noms de meubles n'apparaissent que pour l'objet touché ou en zoomant. Sur PC, le panneau de gauche garde tout visible.
+
 ### Étages et IA
 
 - **Étages empilés** : dans l'éditeur, « Étage au-dessus de : … » relie un plan à celui du dessous. La 3D montre la pile avec un bouton par niveau et « Tout » ; les niveaux du dessous sont en gris translucide. L'onglet **Calage** (rez en pointillé bleu, glisser ou flèches) aligne l'étage sur le rez.
