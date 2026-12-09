@@ -10,6 +10,7 @@ import { addWall, removeWall, snapPoint, wallAt } from './geometry'
 import { addObject, effectiveSize, isStackable, isSupport, moveObject, objectAt, OBJECT_SPECS, removeObject, rotateObject, updateObject } from './objects'
 import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, removeOpening, setOpeningWidth } from './openings'
 import { MeterField } from './MeterField'
+import { showObjectLabel } from './labels'
 import { AiPanel } from './AiPanel'
 import { loadAiKey } from './aiKey'
 import { AI_ERROR_MESSAGES, askAiForModel, kindOfError } from './aiCall'
@@ -644,7 +645,9 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                     transform: `translate(-50%, -50%) rotate(${o.rotation}deg)`,
                   }}
                 >
-                  <span style={{ transform: `rotate(${-o.rotation}deg)` }}>{spec.label}</span>
+                  {showObjectLabel({ selected: o.id === selectedObj, zoom: view.k }) && (
+                    <span style={{ transform: `rotate(${-o.rotation}deg)` }}>{spec.label}</span>
+                  )}
                 </div>
               )
             })}
