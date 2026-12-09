@@ -775,6 +775,30 @@ body {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
+.ai-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg);
+  border-top: 2px solid var(--accent, #d97706);
+}
+
+.ai-panel input {
+  min-height: 48px;
+  font-size: 18px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 2px solid #a8a29e;
+}
+
+.ai-steps {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
 .legend-row {
   display: flex;
   align-items: center;
