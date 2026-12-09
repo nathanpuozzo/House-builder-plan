@@ -131,7 +131,6 @@ export function View3D({
       scene.add(sun.target)
 
       const levelsList = stackRef.current
-      const open = levelsList[openIndex]
       const base = levelsList[0]
       // Dimensions du plan en mètres, et centre (ceux du rez : les étages ont le même cadrage)
       const mpp = metersPerPixel(base.size, base.model.widthMeters)
@@ -307,11 +306,12 @@ export function View3D({
       let pinsVisible = legendRef.current.taskPins
       let shownLevel = shownRef.current
       let labelsVisible = legendRef.current.objectNames
-      /** Les épingles du plan ouvert ne s'affichent que si son niveau est en couleurs. */
-      const pinsShown = () => pinsVisible && (shownLevel === 'tout' || shownLevel === openIndex)
+      /** Une épingle ne s'affiche que si son niveau est en couleurs (le niveau choisi, ou « Tout »). */
+      const pinsShown = (level: number) => pinsVisible && (shownLevel === 'tout' || shownLevel === level)
       let selectedPin: number | undefined = selectedTaskRef.current
       let pinItems: {
         task: Task
+        level: number
         sphere: import('three').Mesh
         halo: import('three').Mesh
         line: import('three').Line
@@ -331,15 +331,18 @@ export function View3D({
       function setPins(list: TaskWithStatus[]) {
         clearPins()
         for (const task of list) {
-          const pos = pinPosition(task, open.size, open.model, open.offsetY, open.shift)
+          const level = levelsList.findIndex((l) => l.plan.id === task.planId)
+          if (level < 0) continue
+          const at = levelsList[level]
+          const pos = pinPosition(task, at.size, at.model, at.offsetY, at.shift)
           const color = STATUS_COLOR[task.status]
           const sphereMaterial = new THREE.MeshBasicMaterial({ color })
           const sphere = new THREE.Mesh(pinSphere, sphereMaterial)
           sphere.position.set(pos.x, pos.y, pos.z)
           sphere.renderOrder = 5
-          sphere.visible = pinsShown()
+          sphere.visible = pinsShown(level)
           const lineGeometry = new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(pos.x, open.offsetY, pos.z),
+            new THREE.Vector3(pos.x, at.offsetY, pos.z),
             new THREE.Vector3(pos.x, pos.y, pos.z),
           ])
           const haloMaterial = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.75, depthTest: false })
@@ -348,11 +351,11 @@ export function View3D({
           halo.renderOrder = 4
           const lineMaterial = new THREE.LineBasicMaterial({ color })
           const line = new THREE.Line(lineGeometry, lineMaterial)
-          line.visible = pinsShown()
+          line.visible = pinsShown(level)
           scene.add(sphere)
           scene.add(halo)
           scene.add(line)
-          pinItems.push({ task, sphere, halo, line, lineGeometry, materials: [sphereMaterial, haloMaterial, lineMaterial] })
+          pinItems.push({ task, level, sphere, halo, line, lineGeometry, materials: [sphereMaterial, haloMaterial, lineMaterial] })
         }
         updateProjection()
         requestRender()
@@ -410,9 +413,9 @@ export function View3D({
           for (const sprite of parts3d.sprites) sprite.visible = labelsVisible && !ghost
         }
         for (const item of pinItems) {
-          item.sphere.visible = pinsShown()
-          item.line.visible = pinsShown()
-          item.halo.visible = pinsShown() && item.task.id === selectedPin
+          item.sphere.visible = pinsShown(item.level)
+          item.line.visible = pinsShown(item.level)
+          item.halo.visible = pinsShown(item.level) && item.task.id === selectedPin
         }
         applySelection(selectedRef.current)
         requestRender()
@@ -449,7 +452,7 @@ export function View3D({
           const chosen = item.task.id === selectedPin
           item.sphere.scale.setScalar(halfHeight * (chosen ? 0.045 : 0.03))
           item.halo.scale.setScalar(halfHeight * 0.068)
-          item.halo.visible = chosen && pinsShown()
+          item.halo.visible = chosen && pinsShown(item.level)
         }
       }
 

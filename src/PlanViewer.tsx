@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { deletePlan, db, type Plan, type Task } from './db'
-import { useTasks } from './useTasks'
+import { useTasks, useTasksOf } from './useTasks'
 import { useBlobUrl } from './useBlobUrl'
 import { useBackButton } from './backButton'
 import { confirmDialog } from './confirmDialog'
@@ -47,6 +47,8 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
     () => (allPlans ? stackLevels(stackOf(allPlans.map((p) => (p.id === plan.id ? plan : p)), plan.id)) : undefined),
     [allPlans, plan],
   )
+  // 3D : les tâches de tous les étages de la pile (chaque épingle reste sur son niveau)
+  const stackTasks = useTasksOf(levels ? levels.map((l) => l.plan.id) : [plan.id])
   const { box, view, size, w, h, apply, zoomBy, recenter, handlers } = useZoomPan(plan.width, plan.height, handleTap)
 
   /** Remonte le plan pour que l'épingle reste visible au-dessus de la fiche (qui cache le bas de l'écran). */
@@ -107,7 +109,7 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
           key={levels ? 'pile' : 'seul'}
           plan={plan}
           levels={levels}
-          tasks={tasks}
+          tasks={stackTasks}
           onOpenTask={(task) => setDraft({ kind: 'edit', task })}
           sheetOpen={draft !== undefined}
           selectedTaskId={draft?.kind === 'edit' ? draft.task.id : undefined}
