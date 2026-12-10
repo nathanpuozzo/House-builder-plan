@@ -61,7 +61,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const offsetRef = useRef(offset)
   const calageDrag = useRef<{ pct: Point; offset: { x: number; z: number } } | undefined>(undefined)
   const dragging = useRef<{ id: number; before: PlanModel; latest: PlanModel } | undefined>(undefined)
-  const cornerDrag = useRef<{ from: Point; start: { x: number; y: number }; before: PlanModel; latest: PlanModel } | undefined>(undefined)
+  const cornerDrag = useRef<{ from: Point; start: { x: number; y: number }; mouse: boolean; before: PlanModel; latest: PlanModel } | undefined>(undefined)
   const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(
     plan.width,
     plan.height,
@@ -114,12 +114,12 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
 
 
   /** Coin de pièce : on l'attrape pour le déplacer. */
-  function grabCorner(pos: { x: number; y: number }): boolean {
+  function grabCorner(pos: { x: number; y: number }, pointerType: string): boolean {
     const pct = screenToPercent(view, w, h, pos.x, pos.y)
     if (!pct) return false
     const from = roomCornerAt(pct, model.rooms, plan, SNAP_SCREEN_PX / ((w * view.k) / plan.width))
     if (!from) return false
-    cornerDrag.current = { from, start: pos, before: model, latest: model }
+    cornerDrag.current = { from, start: pos, mouse: pointerType === 'mouse', before: model, latest: model }
     return true
   }
 
@@ -134,13 +134,14 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     setModel(next)
   }
 
-  /** Relâche : un seul pas d'historique ; sans déplacement, le coin commence une nouvelle pièce. */
+  /** Relâche : un seul pas d'historique ; un clic de souris sans déplacement commence une nouvelle pièce. */
   function dropCorner() {
     const d = cornerDrag.current
     cornerDrag.current = undefined
     if (!d) return
     if (d.latest === d.before) {
-      setCorners([d.from])
+      // au doigt, un simple toucher passe par handleTap : un appui long relâché ne fait rien
+      if (d.mouse) setCorners([d.from])
       return
     }
     history.current = [...history.current, d.before].slice(-HISTORY_LIMIT)

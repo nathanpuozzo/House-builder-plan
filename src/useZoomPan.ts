@@ -14,7 +14,7 @@ interface Tap {
 /** Saisie d'un élément du contenu : appui prolongé au doigt, ou simple appui à la souris. */
 export interface Grab {
   /** Position écran de l'appui ; renvoie vrai si un élément est saisi (le plan ne bouge plus). */
-  at: (pos: { x: number; y: number }) => boolean
+  at: (pos: { x: number; y: number }, pointerType: string) => boolean
   drag: (pos: { x: number; y: number }) => void
   drop: () => void
 }
@@ -96,12 +96,12 @@ export function useZoomPan(
       if (grabCallbacks.current) {
         if (e.pointerType === 'mouse') {
           // souris : on attrape directement
-          if (e.button === 0 && grabCallbacks.current.at(p)) grabbing.current = true
+          if (e.button === 0 && grabCallbacks.current.at(p, e.pointerType)) grabbing.current = true
         } else {
           holdTimer.current = setTimeout(() => {
             const t = tap.current
             if (!t || t.moved || t.multi || pointers.current.size !== 1) return
-            if (grabCallbacks.current?.at({ x: t.x, y: t.y })) {
+            if (grabCallbacks.current?.at({ x: t.x, y: t.y }, 'touch')) {
               grabbing.current = true
               navigator.vibrate?.(15)
             }
