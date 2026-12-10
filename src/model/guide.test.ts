@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AiError } from './aiCall'
-import { buildGuidePrompt, parseGuideText, stepsToAdd, youtubeSearchUrl } from './guide'
+import { GUIDE_SCHEMA, buildGuidePrompt, parseGuideText, stepsToAdd, youtubeSearchUrl } from './guide'
 
 const OK = {
   summary: 'Pose d’un bâti',
@@ -10,6 +10,8 @@ const OK = {
   warnings: ['Vérifie les câbles'],
   proAdvice: 'Mur porteur : appelle un pro.',
   videoSearches: ['poser bâti de porte brique creuse'],
+  assumptions: ['Cloison non porteuse'],
+  checks: ['Câbles'],
 }
 
 describe('buildGuidePrompt', () => {
@@ -51,5 +53,17 @@ describe('youtubeSearchUrl', () => {
 describe('stepsToAdd', () => {
   it('saute les étapes déjà présentes et les doublons', () => {
     expect(stepsToAdd(['Mesurer', 'Fixer', 'fixer ', ''], [' mesurer'])).toEqual(['Fixer'])
+  })
+})
+
+describe('analyse courte', () => {
+  it('lit les hypothèses et les vérifications', () => {
+    const g = parseGuideText(JSON.stringify(OK), '', 0)
+    expect(g.assumptions).toEqual(['Cloison non porteuse'])
+    expect(g.checks).toEqual(['Câbles'])
+  })
+  it('demande un résumé court', () => {
+    expect(buildGuidePrompt({ title: 't', description: '', context: '' }, 0)).toContain('2 ou 3 phrases')
+    expect(GUIDE_SCHEMA.required).toEqual(expect.arrayContaining(['assumptions', 'checks']))
   })
 })

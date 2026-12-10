@@ -6,12 +6,25 @@ export interface GuideMaterial {
   note: string
 }
 
+export interface Video {
+  id: string
+  title: string
+  channel: string
+  views: number
+}
+
 /** Guide de travaux créé par l'IA, gardé dans la tâche. */
 export interface Guide {
   createdAt: number
   /** La phrase de contexte saisie par l'utilisateur */
   context: string
   summary: string
+  /** Hypothèses et vérifications (absentes des premiers guides) */
+  assumptions?: string[]
+  checks?: string[]
+  /** Vidéos YouTube trouvées, et date de la recherche */
+  videos?: Video[]
+  videosAt?: number
   materials: GuideMaterial[]
   tools: string[]
   steps: string[]
@@ -36,9 +49,11 @@ const LIST = { type: 'array', items: TEXT } as const
 export const GUIDE_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['summary', 'materials', 'tools', 'steps', 'warnings', 'proAdvice', 'videoSearches'],
+  required: ['summary', 'assumptions', 'checks', 'materials', 'tools', 'steps', 'warnings', 'proAdvice', 'videoSearches'],
   properties: {
     summary: TEXT,
+    assumptions: LIST,
+    checks: LIST,
     materials: {
       type: 'array',
       items: {
@@ -71,7 +86,9 @@ export function buildGuidePrompt(input: GuideInput, photoCount: number): string 
     'Consignes :',
     '- Adapte tout au support et à la situation décrits ou visibles (par exemple briques creuses et non bloc béton).',
     '- Matériel : nomme précisément ce qu’il faut acheter (fixations adaptées au support, etc.), avec une quantité estimée et une courte remarque.',
-    '- Dans le résumé, dis clairement les hypothèses que tu fais et ce qu’il faut vérifier avant de commencer.',
+    '- « summary » : 2 ou 3 phrases courtes qui disent ce que tu vois et ce qu’il reste à faire.',
+    '- « assumptions » : les hypothèses que tu fais, une idée courte par élément.',
+    '- « checks » : ce qu’il faut vérifier avant de commencer, une vérification courte par élément.',
     '- N’invente rien : si une information manque, dis-le.',
     '- Étapes courtes et dans l’ordre, une action par étape.',
     '- Signale quand faire appel à un professionnel (électricité, gaz, structure, mur porteur, étanchéité).',
@@ -109,6 +126,8 @@ export function parseGuideText(text: string, context: string, now: number): Guid
     createdAt: now,
     context,
     summary: r.summary,
+    assumptions: texts(r.assumptions),
+    checks: texts(r.checks),
     materials: r.materials.map(material),
     tools: texts(r.tools),
     steps: texts(r.steps),
