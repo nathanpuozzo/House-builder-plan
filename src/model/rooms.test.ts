@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   addRoom,
+  moveRoomCorner,
+  roomCornerAt,
   DIMMED_OPACITY,
   itemOpacity,
   pointInPolygon,
@@ -96,5 +98,35 @@ describe('addRoom / removeRoom', () => {
     const one = addRoom(emptyModel(), square, 'Salon', 'salon')
     expect(removeRoom(one, 1).rooms).toHaveLength(0)
     expect(removeRoom(one, 99).rooms).toHaveLength(1)
+  })
+})
+
+describe('coins des pièces', () => {
+  const plan = { width: 1000, height: 1000 }
+  const model = {
+    ...emptyModel(),
+    walls: [{ id: 3, x1: 10, y1: 10, x2: 50, y2: 10, kind: 'mur' as const }],
+    rooms: [
+      { id: 1, name: 'A', type: 'salon' as const, points: [{ x: 10, y: 10 }, { x: 50, y: 10 }, { x: 50, y: 50 }] },
+      { id: 2, name: 'B', type: 'cuisine' as const, points: [{ x: 50.2, y: 10 }, { x: 90, y: 10 }, { x: 90, y: 50 }] },
+    ],
+  }
+
+  it('trouve le coin le plus proche dans le rayon', () => {
+    expect(roomCornerAt({ x: 11, y: 10 }, model.rooms, plan, 20)).toEqual({ x: 10, y: 10 })
+    expect(roomCornerAt({ x: 50.15, y: 10 }, model.rooms, plan, 20)).toEqual({ x: 50.2, y: 10 })
+    expect(roomCornerAt({ x: 30, y: 30 }, model.rooms, plan, 20)).toBeUndefined()
+  })
+
+  it('un coin partagé bouge pour les deux pièces, sans toucher le reste ni les murs', () => {
+    const next = moveRoomCorner(model, { x: 50, y: 10 }, { x: 60, y: 20 }, plan)
+    expect(next.rooms[0].points).toEqual([{ x: 10, y: 10 }, { x: 60, y: 20 }, { x: 50, y: 50 }])
+    expect(next.rooms[1].points[0]).toEqual({ x: 60, y: 20 })
+    expect(next.rooms[1].points[1]).toEqual({ x: 90, y: 10 })
+    expect(next.walls).toBe(model.walls)
+  })
+
+  it('loin de tout coin : la maquette est rendue telle quelle', () => {
+    expect(moveRoomCorner(model, { x: 30, y: 30 }, { x: 40, y: 40 }, plan)).toBe(model)
   })
 })

@@ -51,3 +51,42 @@ export function addRoom(model: PlanModel, points: Point[], name: string, type: R
 export function removeRoom(model: PlanModel, roomId: number): PlanModel {
   return { ...model, rooms: model.rooms.filter((r) => r.id !== roomId) }
 }
+
+/** Deux coins à moins de cette distance (pixels de l'image) sont le même : les pièces voisines le partagent. */
+const SAME_CORNER_PX = 4
+
+const pxDistance = (a: Point, b: Point, plan: PlanSize) => {
+  const p = toPixels(a, plan)
+  const q = toPixels(b, plan)
+  return Math.hypot(p.x - q.x, p.y - q.y)
+}
+
+/** Coin de pièce le plus proche du point, s'il est à moins de `radiusPx` pixels de l'image. */
+export function roomCornerAt(p: Point, rooms: Room[], plan: PlanSize, radiusPx: number): Point | undefined {
+  let best: Point | undefined
+  let bestDistance = radiusPx
+  for (const room of rooms) {
+    for (const corner of room.points) {
+      const d = pxDistance(p, corner, plan)
+      if (d <= bestDistance) {
+        bestDistance = d
+        best = corner
+      }
+    }
+  }
+  return best && { ...best }
+}
+
+/** Déplace un coin dans toutes les pièces qui le partagent. Retourne le même `model` s'il n'y a pas de coin là. */
+export function moveRoomCorner(model: PlanModel, from: Point, to: Point, plan: PlanSize): PlanModel {
+  let moved = false
+  const rooms = model.rooms.map((room) => ({
+    ...room,
+    points: room.points.map((corner) => {
+      if (pxDistance(corner, from, plan) > SAME_CORNER_PX) return corner
+      moved = true
+      return { ...to }
+    }),
+  }))
+  return moved ? { ...model, rooms } : model
+}

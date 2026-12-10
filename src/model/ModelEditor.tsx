@@ -15,7 +15,7 @@ import { AiPanel } from './AiPanel'
 import { loadAiKey } from './aiKey'
 import { AI_ERROR_MESSAGES, askAiForModel, kindOfError } from './aiCall'
 import { modelFromAi } from './aiModel'
-import { addRoom, removeRoom, ROOM_PRESETS } from './rooms'
+import { addRoom, moveRoomCorner, removeRoom, roomCornerAt, ROOM_PRESETS } from './rooms'
 import { snapPlacement } from './snap'
 import { saveFloorOf, saveFloorOffset, saveModel } from './store'
 import { canStackOn, offsetToPercent, stackOf, type FloorPlan } from './floors'
@@ -29,6 +29,8 @@ const WIDTH_CHOICES = [8, 10, 12, 15, 20]
 const HISTORY_LIMIT = 50
 /** Rayon d'aimantation et de sélection, en pixels de l'écran. */
 const SNAP_SCREEN_PX = 24
+/** En dessous, un appui sur un coin de pièce reste un toucher (la main tremble un peu). */
+const DRAG_START_PX = 6
 
 /** Éditeur de la maquette : on trace les murs et cloisons au doigt par-dessus le plan. */
 export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void }) {
@@ -59,6 +61,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const offsetRef = useRef(offset)
   const calageDrag = useRef<{ pct: Point; offset: { x: number; z: number } } | undefined>(undefined)
   const dragging = useRef<{ id: number; before: PlanModel; latest: PlanModel } | undefined>(undefined)
+  const cornerDrag = useRef<{ from: Point; start: { x: number; y: number }; before: PlanModel; latest: PlanModel } | undefined>(undefined)
   const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(
     plan.width,
     plan.height,
@@ -67,7 +70,9 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       ? { at: grabObject, drag: dragObject, drop: dropObject }
       : tab === 'calage'
         ? { at: grabCalage, drag: dragCalage, drop: dropCalage }
-        : undefined,
+        : tab === 'pieces' && !naming && corners.length === 0
+          ? { at: grabCorner, drag: dragCorner, drop: dropCorner }
+          : undefined,
   )
 
   function changeOffset(next: { x: number; z: number }) {
@@ -107,6 +112,41 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     void saveFloorOffset(plan.id, next)
   }
 
+
+  /** Coin de pièce : on l'attrape pour le déplacer. */
+  function grabCorner(pos: { x: number; y: number }): boolean {
+    const pct = screenToPercent(view, w, h, pos.x, pos.y)
+    if (!pct) return false
+    const from = roomCornerAt(pct, model.rooms, plan, SNAP_SCREEN_PX / ((w * view.k) / plan.width))
+    if (!from) return false
+    cornerDrag.current = { from, start: pos, before: model, latest: model }
+    return true
+  }
+
+  function dragCorner(pos: { x: number; y: number }) {
+    const d = cornerDrag.current
+    const pct = screenToPercent(view, w, h, pos.x, pos.y)
+    if (!d || !pct) return
+    if (d.latest === d.before && Math.hypot(pos.x - d.start.x, pos.y - d.start.y) < DRAG_START_PX) return
+    const radius = SNAP_SCREEN_PX / ((w * view.k) / plan.width)
+    const next = moveRoomCorner(d.before, d.from, snapPoint(pct, d.before.walls, plan, radius, undefined, false), plan)
+    d.latest = next
+    setModel(next)
+  }
+
+  /** Relâche : un seul pas d'historique ; sans déplacement, le coin commence une nouvelle pièce. */
+  function dropCorner() {
+    const d = cornerDrag.current
+    cornerDrag.current = undefined
+    if (!d) return
+    if (d.latest === d.before) {
+      setCorners([d.from])
+      return
+    }
+    history.current = [...history.current, d.before].slice(-HISTORY_LIMIT)
+    setCanUndo(true)
+    void saveModel(plan.id, d.latest)
+  }
 
   /** Appui prolongé (ou clic souris) sur un objet : on l'attrape pour le déplacer. */
   function grabObject(pos: { x: number; y: number }): boolean {
@@ -250,7 +290,8 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
 
     if (tab === 'pieces') {
       if (naming) return // on choisit le nom : les touchers sur le plan sont ignorés
-      setCorners([...corners, snapPoint(pct, model.walls, plan, radius, undefined, false)])
+      // d'abord un coin de pièce existant, pour que les voisines le partagent
+      setCorners([...corners, roomCornerAt(pct, model.rooms, plan, radius) ?? snapPoint(pct, model.walls, plan, radius, undefined, false)])
       return
     }
 
@@ -551,6 +592,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           </>
         ) : (
           <div className="chips">
+            {undoChip}
             <button className="chip" onClick={() => setCorners(corners.slice(0, -1))} disabled={corners.length === 0}>
               ↩ Dernier point
             </button>
@@ -651,6 +693,16 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                 style={{ left: `${e.x}%`, top: `${e.y}%`, transform: `translate(-50%, -50%) scale(${1 / view.k})` }}
               />
             ))}
+            {tab === 'pieces' &&
+              model.rooms.flatMap((r) =>
+                r.points.map((c, i) => (
+                  <div
+                    key={`${r.id}-${i}`}
+                    className="endpoint room-corner"
+                    style={{ left: `${c.x}%`, top: `${c.y}%`, transform: `translate(-50%, -50%) scale(${1 / view.k})` }}
+                  />
+                )),
+              )}
             {corners.map((c, i) => (
               <div
                 key={i}
@@ -680,7 +732,9 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           : tab === 'pieces'
           ? naming
             ? 'Choisissez le type de pièce'
-            : corners.length < 3
+            : corners.length === 0 && model.rooms.length > 0
+              ? 'Glisse un coin bleu pour le déplacer, ou touche le plan pour une nouvelle pièce'
+              : corners.length < 3
               ? 'Touchez les coins de la pièce, un par un'
               : 'Continuez, ou touchez « Terminer la pièce »'
           : erasing
