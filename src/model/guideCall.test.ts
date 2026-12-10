@@ -6,7 +6,10 @@ const input = { title: 'Poser un bâti', description: '', context: '' }
 describe('buildGuideRequest', () => {
   it('place les photos (2 au plus) avant le texte', () => {
     const r = buildGuideRequest(input, ['A', 'B', 'C'])
-    expect(r.model).toBe('claude-opus-5-5')
+    expect(r.model).toBe('claude-sonnet-5-5')
+    // en cas de refus, un autre modèle prend le relais côté Anthropic
+    expect(r.fallbacks).toBe('default')
+    expect(r.betas).toEqual(['server-side-fallback-2026-07-01'])
     expect(r.messages[0].content.map((c) => c.type)).toEqual(['image', 'image', 'text'])
     expect(r.output_config.format.type).toBe('json_schema')
   })

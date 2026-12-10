@@ -20,7 +20,10 @@ export function guideErrorMessage(kind: AiErrorKind): string {
 export function buildGuideRequest(input: GuideInput, photos: string[]) {
   const images = photos.slice(0, MAX_PHOTOS)
   return {
-    model: 'claude-opus-5-5',
+    // Sonnet : deux fois moins cher qu'Opus pour un guide (la maquette reste sur Opus)
+    model: 'claude-sonnet-5-5',
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default' as const,
     max_tokens: 16000,
     output_config: {
       effort: 'medium' as const,
@@ -49,10 +52,11 @@ export async function askAiForGuide(input: GuideInput, photos: Blob[], key: stri
       Promise.all(photos.slice(0, MAX_PHOTOS).map((p) => imageToBase64(p, PHOTO_MAX_SIDE))),
     ])
     const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1 })
-    const message = await client.messages.stream(buildGuideRequest(input, data), { signal }).finalMessage()
+    const message = await client.beta.messages.stream(buildGuideRequest(input, data), { signal }).finalMessage()
     if (message.stop_reason === 'refusal') throw new AiError('refus')
     if (message.stop_reason === 'max_tokens') throw new AiError('illisible')
-    const block = message.content.find((b) => b.type === 'text')
+    // après un relais, la réponse complète est le dernier bloc de texte
+    const block = message.content.filter((b) => b.type === 'text').at(-1)
     return parseGuideText(block && block.type === 'text' ? block.text : '', input.context, Date.now())
   } catch (e) {
     throw e instanceof AiError ? e : await classify(e, signal)
