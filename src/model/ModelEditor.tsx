@@ -538,7 +538,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           </>
         ) : tab === 'objets' ? (
           <>
-            <div className="chips widths">
+            <div className="chips widths object-list">
               {(Object.keys(OBJECT_SPECS) as ObjectType[]).map((t) => (
                 <button key={t} className={'chip' + (objType === t ? ' active' : '')} onClick={() => setObjType(t)}>
                   {OBJECT_SPECS[t].label}

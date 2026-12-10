@@ -1234,3 +1234,37 @@ body {
 .swatches { align-items: center; }
 .swatch { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #a8a29e; padding: 0; cursor: pointer; }
 .swatch.active { box-shadow: 0 0 0 3px #292524; }
+
+/* PC : le catalogue d'objets passe sous les actions, en petite grille qui défile, pour que Supprimer reste à l'écran */
+@media (min-width: 900px) and (pointer: fine) {
+  .editor .editor-tools .chips.object-list {
+    order: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    max-height: max(130px, calc(100vh - 560px));
+    overflow-y: auto;
+  }
+  /* boutons compacts dans tout le panneau de l'éditeur */
+  .editor .editor-tools .chip,
+  .editor .settings-sheet .chip,
+  .editor .editor-tabs .chip {
+    min-height: 34px;
+    padding: 4px 10px;
+    font-size: 14px;
+  }
+  .editor .editor-tabs { flex-wrap: wrap; overflow: visible; }
+  .editor .size-row { flex-wrap: wrap; overflow: visible; }
+  .editor .size-row > label,
+  .editor .size-row > span { flex: 1 1 130px; }
+  .editor .size-row input { min-height: 34px; }
+  .editor .editor-tools .object-list .chip {
+    min-height: 34px;
+    padding: 4px 6px;
+    border-radius: 8px;
+    border-width: 1px;
+    font-size: 13px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+}
