@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { Guide } from './model/guide'
 import type { PlanModel } from './model/types'
 
 export interface Plan {
@@ -26,6 +27,8 @@ export interface Task {
   description: string
   /** Tâche sans étape marquée « terminée » à la main (ignoré dès qu'il y a des étapes) */
   doneManually?: boolean
+  /** Guide de travaux créé par l'IA (non indexé) */
+  guide?: Guide
   createdAt: number
 }
 
