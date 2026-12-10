@@ -10,6 +10,7 @@ import { itemOpacity, roomOfPoint, wallTouchesRoom } from './rooms'
 import { DEFAULT_LEGEND, loadLegend, saveLegend, type LegendSettings } from './legend'
 import { emptyModel, type ModelObject, type PlanModel, type PlanSize, type Room, type Wall } from './types'
 import type { StackLevel } from './floors'
+import { saveThumb } from './thumb'
 
 const START_YAW = Math.PI / 4
 const TURN_STEP = Math.PI / 12 // 15°
@@ -166,7 +167,10 @@ export function View3D({
       floor.receiveShadow = true
       floor.visible = legendRef.current.planImage
       scene.add(floor)
-      const texture = new THREE.TextureLoader().load(url, () => requestRender())
+      const texture = new THREE.TextureLoader().load(url, () => {
+        requestRender()
+        captureThumb()
+      })
       texture.colorSpace = THREE.SRGBColorSpace
       floorMaterial.map = texture
       floorMaterial.needsUpdate = true
@@ -485,6 +489,30 @@ export function View3D({
       function refresh() {
         updateProjection()
         requestRender()
+      }
+
+      /** Photo de la vue de départ (sans épingles, noms ni sélection) pour la vignette de l'accueil. */
+      function captureThumb() {
+        // on attend la pile d'étages ; un plan sans mur à lui garde son image
+        if (disposed || !levels || levelsList[openIndex].model.walls.length === 0) return
+        if (mount!.clientWidth === 0 || mount!.clientHeight === 0) return
+        const saved = { yaw, zoom, target, shownLevel, pinsVisible, labelsVisible, selected: selectedRef.current }
+        yaw = START_YAW
+        zoom = 1
+        target = { x: center.x, z: center.z }
+        shownLevel = openIndex
+        pinsVisible = false
+        labelsVisible = false
+        selectedRef.current = undefined
+        applyLevels()
+        updateProjection()
+        renderNow()
+        saveThumb(plan.id, renderer.domElement)
+        ;({ yaw, zoom, target, shownLevel, pinsVisible, labelsVisible } = saved)
+        selectedRef.current = saved.selected
+        applyLevels()
+        updateProjection()
+        renderNow()
       }
 
       controls.current = {

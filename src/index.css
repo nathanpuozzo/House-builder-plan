@@ -114,6 +114,10 @@ h2 {
   flex: none;
 }
 
+.card img.thumb3d {
+  height: 88px;
+}
+
 .card .name {
   font-weight: 600;
   font-size: 20px;

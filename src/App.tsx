@@ -9,6 +9,7 @@ import { PlanViewer } from './PlanViewer'
 import { useBlobUrl } from './useBlobUrl'
 import { registerSW } from 'virtual:pwa-register'
 import { BackupScreen } from './BackupScreen'
+import { useThumb } from './model/thumb'
 import { getStorageInfo, isSpaceLow, requestPersistence } from './storage'
 
 const SUGGESTIONS = ['Rez-de-chaussée', 'Étage', 'Sous-sol', 'Jardin']
@@ -46,7 +47,8 @@ function usePlans(): PlanWithStats[] | undefined {
 }
 
 function PlanCard({ plan, onOpen }: { plan: PlanWithStats; onOpen: () => void }) {
-  const url = useBlobUrl(plan.image)
+  const thumb = useThumb(plan.id)
+  const url = useBlobUrl(thumb ?? plan.image)
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
   const summary =
     plan.total === 0
@@ -60,7 +62,7 @@ function PlanCard({ plan, onOpen }: { plan: PlanWithStats; onOpen: () => void })
           .join(' · ')
   return (
     <button className="card" onClick={onOpen}>
-      <img src={url} alt="" />
+      <img className={thumb ? 'thumb3d' : undefined} src={url} alt="" />
       <span>
         <span className="name">{plan.name}</span>
         <span className="muted small meta">{summary}</span>

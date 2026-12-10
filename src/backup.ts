@@ -95,8 +95,9 @@ export async function importBackup(file: Blob): Promise<ImportSummary> {
   const plans = await decode(data.plans)
   const photos = await decode(data.photos)
 
-  await db.transaction('rw', db.plans, db.tasks, db.steps, db.photos, async () => {
-    await Promise.all([db.plans.clear(), db.tasks.clear(), db.steps.clear(), db.photos.clear()])
+  await db.transaction('rw', [db.plans, db.tasks, db.steps, db.photos, db.thumbs], async () => {
+    // les vignettes 3D se recréent à l'ouverture de chaque plan
+    await Promise.all([db.plans.clear(), db.tasks.clear(), db.steps.clear(), db.photos.clear(), db.thumbs.clear()])
     await db.plans.bulkAdd(plans as never[])
     await db.tasks.bulkAdd(data.tasks as never[])
     await db.steps.bulkAdd(data.steps as never[])

@@ -33,6 +33,10 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
   const [moving, setMoving] = useState<Task | undefined>(undefined)
   const [mode, setMode] = useState<'plan' | 'editor' | 'view3d'>(() => startMode(plan.model))
   const [allPlans, setAllPlans] = useState<Plan[] | undefined>(undefined)
+  // Plus de mur : la vignette 3D n'a plus de sens
+  useEffect(() => {
+    if (startMode(plan.model) === 'plan') void db.thumbs.delete(plan.id)
+  }, [plan.id, plan.model])
   // Tous les plans, relus à l'ouverture de la 3D : pour empiler les étages
   useEffect(() => {
     if (mode !== 'view3d') return

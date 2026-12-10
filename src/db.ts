@@ -49,12 +49,19 @@ export interface Photo {
   createdAt: number
 }
 
+/** Vignette 3D d'un plan : à part, pour que son enregistrement ne relise pas les plans (ni ne reconstruise la 3D). */
+export interface Thumb {
+  planId: number
+  image: Blob
+}
+
 // Base de données stockée dans le navigateur du GSM (IndexedDB)
 export const db = new Dexie('petits-travaux') as Dexie & {
   plans: EntityTable<Plan, 'id'>
   tasks: EntityTable<Task, 'id'>
   steps: EntityTable<Step, 'id'>
   photos: EntityTable<Photo, 'id'>
+  thumbs: EntityTable<Thumb, 'planId'>
 }
 
 db.version(1).stores({
@@ -79,6 +86,14 @@ db.version(4).stores({
   photos: '++id, taskId',
 })
 
+db.version(5).stores({
+  plans: '++id, createdAt',
+  tasks: '++id, planId',
+  steps: '++id, taskId',
+  photos: '++id, taskId',
+  thumbs: 'planId',
+})
+
 /** Supprime une tâche, ses étapes et ses photos. */
 export function deleteTask(taskId: number) {
   return db.transaction('rw', db.tasks, db.steps, db.photos, async () => {
@@ -90,7 +105,8 @@ export function deleteTask(taskId: number) {
 
 /** Supprime un plan, ses tâches, leurs étapes et leurs photos. */
 export function deletePlan(planId: number) {
-  return db.transaction('rw', db.plans, db.tasks, db.steps, db.photos, async () => {
+  return db.transaction('rw', [db.plans, db.tasks, db.steps, db.photos, db.thumbs], async () => {
+    await db.thumbs.delete(planId)
     const ids = await db.tasks.where('planId').equals(planId).primaryKeys()
     await db.steps.where('taskId').anyOf(ids).delete()
     await db.photos.where('taskId').anyOf(ids).delete()
