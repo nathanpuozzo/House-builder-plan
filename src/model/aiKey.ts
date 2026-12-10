@@ -15,32 +15,37 @@ function defaultStorage(): Storage | undefined {
   }
 }
 
-export function loadAiKey(storage: Reader | undefined = defaultStorage()): string | undefined {
-  try {
-    return storage?.getItem(KEY)?.trim() || undefined
-  } catch {
-    return undefined
+/** Rangement d'une clé dans le localStorage, sous le nom donné. */
+export function keyStore(name: string) {
+  return {
+    load(storage: Reader | undefined = defaultStorage()): string | undefined {
+      try {
+        return storage?.getItem(name)?.trim() || undefined
+      } catch {
+        return undefined
+      }
+    },
+    /** Enregistre la clé (espaces retirés) ; une clé vide l'efface. */
+    save(key: string, storage: Writer | undefined = defaultStorage()): void {
+      try {
+        const clean = key.trim()
+        if (clean) storage?.setItem(name, clean)
+        else storage?.removeItem(name)
+      } catch {
+        // stockage indisponible : la clé n'est simplement pas gardée
+      }
+    },
+    clear(storage: Writer | undefined = defaultStorage()): void {
+      try {
+        storage?.removeItem(name)
+      } catch {
+        // rien à faire
+      }
+    },
   }
 }
 
-/** Enregistre la clé (espaces retirés) ; une clé vide l'efface. */
-export function saveAiKey(key: string, storage: Writer | undefined = defaultStorage()): void {
-  try {
-    const clean = key.trim()
-    if (clean) storage?.setItem(KEY, clean)
-    else storage?.removeItem(KEY)
-  } catch {
-    // stockage indisponible : la clé n'est simplement pas gardée
-  }
-}
-
-export function clearAiKey(storage: Writer | undefined = defaultStorage()): void {
-  try {
-    storage?.removeItem(KEY)
-  } catch {
-    // rien à faire
-  }
-}
+export const { load: loadAiKey, save: saveAiKey, clear: clearAiKey } = keyStore(KEY)
 
 /** « ••••1234 » : on n'affiche jamais la clé entière. */
 export function maskKey(key: string): string {
