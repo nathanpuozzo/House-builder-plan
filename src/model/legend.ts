@@ -3,9 +3,10 @@ export interface LegendSettings {
   objectNames: boolean
   taskPins: boolean
   lowerFrontWalls: boolean
+  planImage: boolean
 }
 
-export const DEFAULT_LEGEND: LegendSettings = { objectNames: false, taskPins: true, lowerFrontWalls: true }
+export const DEFAULT_LEGEND: LegendSettings = { objectNames: false, taskPins: true, lowerFrontWalls: true, planImage: true }
 
 const KEY = 'petits-travaux-legende'
 
@@ -27,7 +28,7 @@ export function loadLegend(storage: Pick<Storage, 'getItem'> | undefined = defau
       const v = (data as Record<string, unknown>)[name]
       return typeof v === 'boolean' ? v : DEFAULT_LEGEND[name]
     }
-    return { objectNames: read('objectNames'), taskPins: read('taskPins'), lowerFrontWalls: read('lowerFrontWalls') }
+    return { objectNames: read('objectNames'), taskPins: read('taskPins'), lowerFrontWalls: read('lowerFrontWalls'), planImage: read('planImage') }
   } catch {
     return DEFAULT_LEGEND
   }

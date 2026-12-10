@@ -13,7 +13,7 @@ const fakeStorage = (initial?: string) => {
 
 describe('légende', () => {
   it('valeurs par défaut : noms cachés, épingles et murs abaissés visibles', () => {
-    expect(DEFAULT_LEGEND).toEqual({ objectNames: false, taskPins: true, lowerFrontWalls: true })
+    expect(DEFAULT_LEGEND).toEqual({ objectNames: false, taskPins: true, lowerFrontWalls: true, planImage: true })
   })
 
   it('rien de sauvegardé → valeurs par défaut', () => {
@@ -29,12 +29,13 @@ describe('légende', () => {
       objectNames: true,
       taskPins: true,
       lowerFrontWalls: true,
+      planImage: true,
     })
   })
 
   it('sauvegarder puis recharger redonne les mêmes réglages', () => {
     const storage = fakeStorage()
-    const settings = { objectNames: true, taskPins: false, lowerFrontWalls: false }
+    const settings = { objectNames: true, taskPins: false, lowerFrontWalls: false, planImage: false }
     saveLegend(settings, storage)
     expect(loadLegend(storage)).toEqual(settings)
   })

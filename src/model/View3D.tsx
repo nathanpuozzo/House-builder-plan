@@ -26,6 +26,7 @@ interface Controls {
   setLabelsVisible: (visible: boolean) => void
   setPinsVisible: (visible: boolean) => void
   setLowerFrontWalls: (lower: boolean) => void
+  setPlanImageVisible: (visible: boolean) => void
   setSelectedPin: (taskId: number | undefined) => void
   /** Niveau affiché en couleurs (ceux du dessous en gris), ou toute la maison. */
   setLevel: (shown: number | 'tout') => void
@@ -163,6 +164,7 @@ export function View3D({
       floor.rotation.x = -Math.PI / 2
       floor.position.set(center.x, 0, center.z)
       floor.receiveShadow = true
+      floor.visible = legendRef.current.planImage
       scene.add(floor)
       const texture = new THREE.TextureLoader().load(url, () => requestRender())
       texture.colorSpace = THREE.SRGBColorSpace
@@ -506,6 +508,10 @@ export function View3D({
           lowerFront = lower
           requestRender()
         },
+        setPlanImageVisible: (visible) => {
+          floor.visible = visible
+          requestRender()
+        },
         setSelectedPin: (taskId) => {
           selectedPin = taskId
           updateProjection()
@@ -639,6 +645,7 @@ export function View3D({
     controls.current?.setLabelsVisible(legend.objectNames)
     controls.current?.setPinsVisible(legend.taskPins)
     controls.current?.setLowerFrontWalls(legend.lowerFrontWalls)
+    controls.current?.setPlanImageVisible(legend.planImage)
   }, [legend])
 
   function toggleLegend(key: keyof LegendSettings) {
@@ -671,6 +678,7 @@ export function View3D({
               ['objectNames', 'Noms des objets'],
               ['taskPins', 'Épingles de tâches'],
               ['lowerFrontWalls', 'Murs de devant abaissés'],
+              ['planImage', 'Image du plan'],
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="legend-row">
