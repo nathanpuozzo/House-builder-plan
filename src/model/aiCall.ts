@@ -43,9 +43,9 @@ export function parseAiText(text: string): AiResponse {
 const MAX_SIDE = 1600
 
 /** Réduit l'image (côté max 1600 px) en JPEG base64 : suffisant pour lire un plan, bien moins lourd. */
-async function imageToBase64(image: Blob): Promise<string> {
+export async function imageToBase64(image: Blob, maxSide = MAX_SIDE): Promise<string> {
   const bitmap = await createImageBitmap(image)
-  const k = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
+  const k = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bitmap.width * k)
   canvas.height = Math.round(bitmap.height * k)
@@ -92,7 +92,7 @@ export async function askAiForModel(image: Blob, key: string, signal: AbortSigna
 }
 
 /** Classes typées du SDK → type d'erreur (jamais de comparaison de texte). */
-async function classify(e: unknown, signal: AbortSignal): Promise<AiError> {
+export async function classify(e: unknown, signal: AbortSignal): Promise<AiError> {
   if (signal.aborted) return new AiError('arret')
   const sdk = await import('@anthropic-ai/sdk')
   if (e instanceof sdk.APIUserAbortError) return new AiError('arret')
