@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent, WheelEvent } from 'react'
 import { centeredView, clampPan, zoomAt, type View } from './zoom'
 
@@ -36,7 +36,13 @@ export function useZoomPan(
   onTap?: (pos: { x: number; y: number }) => void,
   grab?: Grab,
 ) {
-  const box = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement | null>(null)
+  // La zone d'affichage peut disparaître puis revenir (3D, éditeur) : on suit l'élément présent à l'écran
+  const [node, setNode] = useState<HTMLDivElement | null>(null)
+  const attach = useCallback((el: HTMLDivElement | null) => {
+    box.current = el
+    setNode(el)
+  }, [])
   const [size, setSize] = useState({ cw: 0, ch: 0 })
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -58,14 +64,13 @@ export function useZoomPan(
   const h = natH * fit
 
   useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const update = () => setSize({ cw: el.clientWidth, ch: el.clientHeight })
+    if (!node) return
+    const update = () => setSize({ cw: node.clientWidth, ch: node.clientHeight })
     update()
     const ro = new ResizeObserver(update)
-    ro.observe(el)
+    ro.observe(node)
     return () => ro.disconnect()
-  }, [])
+  }, [node])
 
   // Recentre quand la taille change (ex. rotation du GSM) ou quand le contenu est prêt
   useEffect(() => {
@@ -173,7 +178,7 @@ export function useZoomPan(
   }
 
   return {
-    box,
+    box: attach,
     view,
     size,
     w,
