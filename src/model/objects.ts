@@ -10,6 +10,11 @@ export const OBJECT_SPECS: Record<ObjectType, { label: string; w: number; d: num
   tremie: { label: 'Trémie', w: 1.0, d: 2.0, h: 1.0, color: '#9ca3af' },
   rambarde: { label: 'Rambarde', w: 1.5, d: 0.06, h: 1.0, color: '#6b7280' },
   cuisine: { label: 'Cuisine', w: 2.4, d: 0.6, h: 0.9, color: '#f59e0b' },
+  'plan-travail': { label: 'Plan de travail', w: 1.2, d: 0.6, h: 0.9, color: '#5b5f66' },
+  evier: { label: 'Évier', w: 0.8, d: 0.6, h: 0.9, color: '#5b5f66' },
+  taque: { label: 'Taque de cuisson', w: 0.8, d: 0.6, h: 0.9, color: '#5b5f66' },
+  colonne: { label: 'Colonne armoire', w: 0.6, d: 0.6, h: 2.1, color: '#f3ead8' },
+  frigo: { label: 'Frigo', w: 0.6, d: 0.6, h: 2.1, color: '#d5d9dd' },
   canape: { label: 'Canapé', w: 2.0, d: 0.9, h: 0.8, color: '#10b981' },
   tv: { label: 'TV', w: 1.2, d: 0.4, h: 0.6, color: '#1f2937' },
   table: { label: 'Table', w: 1.6, d: 0.9, h: 0.75, color: '#b45309' },
@@ -27,7 +32,7 @@ export const OBJECT_SPECS: Record<ObjectType, { label: string; w: number; d: num
 }
 
 /** Meubles dont le dessus est plat : on peut y poser des objets. */
-const SUPPORTS: ObjectType[] = ['cuisine', 'table', 'lit', 'meuble-tv', 'commode', 'table-basse', 'bureau', 'etagere']
+const SUPPORTS: ObjectType[] = ['cuisine', 'plan-travail', 'evier', 'taque', 'table', 'lit', 'meuble-tv', 'commode', 'table-basse', 'bureau', 'etagere']
 /** Objets qui se posent sur un meuble quand leur centre est au-dessus. */
 const STACKABLE: ObjectType[] = ['tv', 'lampe', 'plante']
 
@@ -86,7 +91,57 @@ export function objectBoxes(obj: ModelObject, plan: PlanSize, model: PlanModel):
     color,
   })
 
+  /** Façade : une porte tous les 60 cm environ, avec poignée, séparées par un joint. */
+  const fronts = (handleY: number, doorHeight: number) => {
+    const count = Math.max(1, Math.round(spec.w / 0.6))
+    const door = spec.w / count
+    return Array.from({ length: count }, (_, i) => {
+      const x = -spec.w / 2 + (i + 0.5) * door
+      const handle = part(x, spec.d / 2, Math.min(0.2, door / 2), 0.03, 0.02, '#9aa0a6', handleY)
+      return i === 0 ? [handle] : [handle, part(x - door / 2, spec.d / 2 - 0.01, 0.012, doorHeight, 0.012, '#c9b08a', 0.05)]
+    }).flat()
+  }
+  /** Meuble bas surmonté de son plan de travail. */
+  const counter = () => [
+    part(0, 0, spec.w, spec.h - 0.05, spec.d - 0.02, '#f3ead8'),
+    part(0, 0, spec.w, 0.03, spec.d, spec.color, spec.h - 0.05),
+    ...fronts(spec.h - 0.2, spec.h - 0.15),
+  ]
+
   switch (obj.type) {
+    case 'plan-travail':
+      return counter()
+    case 'evier': {
+      const basin = Math.min(0.5, spec.w - 0.1)
+      return [
+        ...counter(),
+        part(0, 0.03, basin, 0.02, spec.d - 0.22, '#8b9299', spec.h - 0.02),
+        part(0, -spec.d / 2 + 0.07, 0.04, 0.25, 0.04, '#c9ced3', spec.h - 0.02),
+        part(0, -spec.d / 2 + 0.14, 0.04, 0.03, 0.16, '#c9ced3', spec.h + 0.2),
+      ]
+    }
+    case 'taque': {
+      const plate = Math.min(0.6, spec.w - 0.1)
+      const ring = (sx: number, sz: number) =>
+        part((sx * plate) / 4, (sz * (spec.d - 0.1)) / 4, plate / 4, 0.005, plate / 4, '#6b7280', spec.h - 0.005)
+      return [
+        ...counter(),
+        part(0, 0, plate, 0.015, spec.d - 0.1, '#2b2d33', spec.h - 0.02),
+        ring(-1, -1),
+        ring(1, -1),
+        ring(-1, 1),
+        ring(1, 1),
+      ]
+    }
+    case 'colonne':
+      return [part(0, 0, spec.w, spec.h, spec.d - 0.02), ...fronts(spec.h / 2, spec.h - 0.1)]
+    case 'frigo':
+      return [
+        part(0, 0, spec.w, spec.h, spec.d - 0.02),
+        part(0, spec.d / 2 - 0.01, spec.w - 0.02, 0.015, 0.012, '#555963', spec.h * 0.4),
+        part(-spec.w / 2 + 0.08, spec.d / 2, 0.03, spec.h * 0.25, 0.02, '#555963', spec.h * 0.5),
+        part(-spec.w / 2 + 0.08, spec.d / 2, 0.03, spec.h * 0.2, 0.02, '#555963', spec.h * 0.15),
+      ]
     case 'escalier': {
       const stepDepth = spec.d / STAIR_STEPS
       return Array.from({ length: STAIR_STEPS }, (_, i) =>

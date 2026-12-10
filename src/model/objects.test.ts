@@ -80,7 +80,7 @@ describe('objectBoxes', () => {
 
   it('chaque meuble reste dans son empreinte et sous sa hauteur', () => {
     // éléments qui dépassent volontairement : écran, pommeau de douche, réservoir, robinet
-    const extra: Partial<Record<keyof typeof OBJECT_SPECS, number>> = { bureau: 0.5, douche: 1.9, wc: 0.5, baignoire: 0.2 }
+    const extra: Partial<Record<keyof typeof OBJECT_SPECS, number>> = { bureau: 0.5, douche: 1.9, wc: 0.5, baignoire: 0.2, evier: 0.25 }
     for (const type of Object.keys(OBJECT_SPECS) as (keyof typeof OBJECT_SPECS)[]) {
       const spec = OBJECT_SPECS[type]
       for (const b of objectBoxes(obj(type), plan, model)) {
@@ -333,5 +333,39 @@ describe('trémie (trou dans le sol avec rambarde)', () => {
 
   it('les autres objets ne percent rien', () => {
     expect(floorHoles(room, { ...model, objects: [obj('lit')] }, plan)).toEqual([])
+  })
+})
+
+describe('éléments de cuisine', () => {
+  const kitchen = ['plan-travail', 'evier', 'taque', 'colonne', 'frigo'] as const
+  const COOKTOP = '#2b2d33'
+  const BASIN = '#8b9299'
+  const colors = (type: (typeof kitchen)[number]) => objectBoxes(obj(type), plan, model).map((b) => b.color)
+
+  it('seul l’évier a une cuve et seule la taque a des feux', () => {
+    expect(colors('evier')).toContain(BASIN)
+    expect(colors('taque')).toContain(COOKTOP)
+    for (const type of ['plan-travail', 'colonne', 'frigo'] as const) {
+      expect(colors(type)).not.toContain(BASIN)
+      expect(colors(type)).not.toContain(COOKTOP)
+    }
+  })
+
+  it('un plan de travail allongé est couvert sur toute sa longueur, avec une porte tous les 60 cm', () => {
+    const boxes = objectBoxes({ ...obj('plan-travail'), size: { w: 3 } }, plan, model)
+    expect(Math.max(...boxes.map((b) => b.sx))).toBeCloseTo(3)
+    expect(boxes.filter((b) => b.sy === 0.03 && b.sx === 0.2)).toHaveLength(5)
+  })
+
+  it('colonne et frigo montent haut, les meubles bas restent à 90 cm', () => {
+    const top = (type: (typeof kitchen)[number]) => Math.max(...objectBoxes(obj(type), plan, model).map((b) => b.cy + b.sy / 2))
+    expect(top('colonne')).toBeCloseTo(2.1)
+    expect(top('frigo')).toBeCloseTo(2.1)
+    expect(top('plan-travail')).toBeCloseTo(0.88)
+    expect(top('taque')).toBeLessThanOrEqual(0.91)
+  })
+
+  it('on peut poser une plante sur les meubles bas, pas sur un frigo', () => {
+    expect(['plan-travail', 'evier', 'taque', 'colonne', 'frigo'].map((t) => isSupport(t as (typeof kitchen)[number]))).toEqual([true, true, true, false, false])
   })
 })

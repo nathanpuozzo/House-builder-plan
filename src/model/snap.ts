@@ -100,7 +100,7 @@ export function snapObject(args: SnapArgs): Point {
 }
 
 /** Objets qui ont un « dos » : ils se posent dos au mur, face vers la pièce. */
-const BACKED: ObjectType[] = ['canape', 'tv', 'lit', 'commode', 'meuble-tv', 'bureau', 'etagere', 'cuisine', 'wc', 'baignoire']
+const BACKED: ObjectType[] = ['canape', 'tv', 'lit', 'commode', 'meuble-tv', 'bureau', 'etagere', 'cuisine', 'plan-travail', 'evier', 'taque', 'colonne', 'frigo', 'wc', 'baignoire']
 
 /** Rotation (degrés) pour que le dos (côté −z de l'objet) regarde vers l'est, le sud, l'ouest ou le nord du plan. */
 const BACK_ROTATION = { est: 90, sud: 180, ouest: 270, nord: 0 } as const
