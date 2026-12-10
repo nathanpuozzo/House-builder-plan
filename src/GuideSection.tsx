@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { liveQuery } from 'dexie'
 import { db, type Step, type Task } from './db'
 import { confirmDialog } from './confirmDialog'
 import { AiPanel } from './model/AiPanel'
-import { kindOfError } from './model/aiCall'
+import { AiError, kindOfError } from './model/aiCall'
 import { loadAiKey } from './model/aiKey'
 import { stepsToAdd, youtubeSearchUrl, type Guide } from './model/guide'
 import { askAiForGuide, guideErrorMessage } from './model/guideCall'
+import { guideRun, startGuideRun, stopGuideRun, subscribeGuideRuns } from './model/guideRuns'
 import { roomOfPoint } from './model/rooms'
 
 function List({ title, items, ordered }: { title: string; items: React.ReactNode[]; ordered?: boolean }) {
@@ -59,15 +60,14 @@ function GuideText({ guide }: { guide: Guide }) {
 
 /** Guide IA d'une tâche déjà enregistrée : création, lecture, copie des étapes. */
 export function GuideSection({ taskId, title, description }: { taskId: number; title: string; description: string }) {
-  const [open, setOpen] = useState(false)
+  const { busy, error } = useSyncExternalStore(subscribeGuideRuns, () => guideRun(taskId))
+  // dépliée d'office si un appel est en cours ou a échoué pendant que la fiche était fermée
+  const [open, setOpen] = useState(() => busy || error !== '')
   const [task, setTask] = useState<Task>()
   const [photoCount, setPhotoCount] = useState(0)
   const [typed, setTyped] = useState<string>()
   const [withPhotos, setWithPhotos] = useState(true)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [keyPanel, setKeyPanel] = useState(false)
-  const running = useRef<AbortController>(undefined)
 
   useEffect(() => {
     const t = liveQuery(() => db.tasks.get(taskId)).subscribe(setTask)
@@ -77,9 +77,6 @@ export function GuideSection({ taskId, title, description }: { taskId: number; t
       p.unsubscribe()
     }
   }, [taskId])
-
-  // Fiche fermée pendant l'appel : on l'annule, rien n'est enregistré
-  useEffect(() => () => running.current?.abort(), [])
 
   const guide = task?.guide
   const context = typed ?? guide?.context ?? ''
@@ -91,32 +88,31 @@ export function GuideSection({ taskId, title, description }: { taskId: number; t
       return
     }
     if (guide && !(await confirmDialog('Remplacer le guide actuel ? (nouvel appel payant)', 'Refaire'))) return
-    const controller = new AbortController()
-    running.current = controller
-    setBusy(true)
-    setError('')
-    try {
-      const current = await db.tasks.get(taskId)
-      if (!current) return
-      const plan = await db.plans.get(current.planId)
-      const photos = withPhotos ? await db.photos.where('taskId').equals(taskId).sortBy('id') : []
-      const created = await askAiForGuide(
-        {
-          title: title.trim(),
-          description: description.trim(),
-          room: roomOfPoint(current, plan?.model?.rooms ?? [])?.name,
-          context: context.trim(),
-        },
-        photos.slice(-2).map((p) => p.image),
-        key,
-        controller.signal,
-      )
-      if (!controller.signal.aborted) await db.tasks.update(taskId, { guide: created })
-    } catch (e) {
-      setError(guideErrorMessage(kindOfError(e)))
-    } finally {
-      setBusy(false)
-    }
+    void startGuideRun(
+      taskId,
+      async (signal) => {
+        // le titre et la description saisis sont enregistrés : le guide parle bien de la même tâche
+        await db.tasks.update(taskId, { title: title.trim(), description: description.trim() })
+        const current = await db.tasks.get(taskId)
+        if (!current) return
+        const plan = await db.plans.get(current.planId)
+        const photos = withPhotos ? await db.photos.where('taskId').equals(taskId).sortBy('id') : []
+        const created = await askAiForGuide(
+          {
+            title: current.title,
+            description: current.description,
+            room: roomOfPoint(current, plan?.model?.rooms ?? [])?.name,
+            context: context.trim(),
+          },
+          photos.slice(-2).map((p) => p.image),
+          key,
+          signal,
+        )
+        if (signal.aborted) throw new AiError('arret')
+        await db.tasks.update(taskId, { guide: created })
+      },
+      (e) => guideErrorMessage(kindOfError(e)),
+    )
   }
 
   async function addSteps() {
@@ -136,7 +132,7 @@ export function GuideSection({ taskId, title, description }: { taskId: number; t
   return (
     <section className="guide">
       <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        🛠 Guide IA {guide ? '✓' : ''} {open ? '▴' : '▾'}
+        🛠 Guide IA {busy ? '⏳' : guide ? '✓' : ''} {open ? '▴' : '▾'}
       </button>
       {open && (
         <>
@@ -152,8 +148,8 @@ export function GuideSection({ taskId, title, description }: { taskId: number; t
           )}
           {busy ? (
             <>
-              <p>L’IA prépare ton guide… Garde la fiche ouverte.</p>
-              <button className="btn" onClick={() => running.current?.abort()}>Arrêter</button>
+              <p>L’IA prépare ton guide… Tu peux fermer la fiche, mais garde l’appli ouverte.</p>
+              <button className="btn" onClick={() => stopGuideRun(taskId)}>Arrêter</button>
             </>
           ) : (
             <>
