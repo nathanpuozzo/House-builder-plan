@@ -4,6 +4,7 @@ import { db, deleteTask, type Photo, type Step, type Task } from './db'
 import { resizeImage } from './images'
 import { useBackButton } from './backButton'
 import { confirmDialog } from './confirmDialog'
+import { GuideSection } from './GuideSection'
 import { PhotoSection, type PhotoRow } from './PhotoSection'
 import { nextStep, STATUS_ICON, STATUS_LABEL, statusOf } from './status'
 
@@ -260,6 +261,11 @@ export function TaskSheet({
         </div>
       )}
       <PhotoSection photos={photos} onAdd={addPhotos} onRemove={removePhoto} />
+      {existing ? (
+        <GuideSection taskId={existing.id} title={title} description={description} />
+      ) : (
+        <p className="muted small">🛠 Enregistre la tâche pour créer un guide IA.</p>
+      )}
       <div className="row">
         <button className="btn" onClick={onClose}>{draft.kind === 'new' ? 'Annuler' : 'Fermer'}</button>
         <button className="btn primary" disabled={!title.trim()} onClick={save}>Enregistrer</button>

@@ -1194,3 +1194,10 @@ body {
     display: flex;
   }
 }
+
+/* Guide IA dans la fiche de tâche */
+.guide { display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
+.guide h4 { margin: 6px 0 0; }
+.guide p { margin: 0; }
+.guide ul, .guide ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.guide a { display: inline-block; min-height: 32px; }
