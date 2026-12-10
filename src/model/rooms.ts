@@ -11,6 +11,26 @@ export const ROOM_PRESETS: { type: RoomType; label: string; color: string }[] = 
   { type: 'couloir', label: 'Couloir', color: '#a8a29e' },
 ]
 
+/** Couleurs proposées pour une pièce : huit vives, puis le parquet et le carrelage. */
+export const ROOM_COLORS = ['#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#06b6d4', '#3b82f6', '#ec4899', '#84cc16', '#d9a566', '#e8e4da']
+
+/** Couleur d'une pièce sur le plan : celle choisie, sinon celle du type ; les noms personnalisés reçoivent une couleur vive. */
+export function roomColor(room: Room): string {
+  return room.color ?? ROOM_PRESETS.find((p) => p.type === room.type)?.color ?? ROOM_COLORS[room.id % 8]
+}
+
+/** Choisit la couleur d'une pièce, ou revient à la couleur d'origine avec `undefined`. */
+export function setRoomColor(model: PlanModel, roomId: number, color: string | undefined): PlanModel {
+  const rooms = model.rooms.map((room) => {
+    if (room.id !== roomId) return room
+    const next = { ...room }
+    if (color) next.color = color
+    else delete next.color
+    return next
+  })
+  return { ...model, rooms }
+}
+
 /** Opacité des éléments qui n'appartiennent pas à la pièce choisie. */
 export const DIMMED_OPACITY = 0.25
 

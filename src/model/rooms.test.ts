@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   addRoom,
   moveRoomCorner,
+  roomColor,
   roomCornerAt,
+  ROOM_COLORS,
+  setRoomColor,
   DIMMED_OPACITY,
   itemOpacity,
   pointInPolygon,
@@ -128,5 +131,24 @@ describe('coins des pièces', () => {
 
   it('loin de tout coin : la maquette est rendue telle quelle', () => {
     expect(moveRoomCorner(model, { x: 30, y: 30 }, { x: 40, y: 40 }, plan)).toBe(model)
+  })
+})
+
+describe('couleur des pièces', () => {
+  const room = (id: number, type: 'cuisine' | 'autre', color?: string) => ({ id, name: 'X', type, points: [], color })
+
+  it('couleur choisie, sinon celle du type, et jamais de gris pour une pièce personnalisée', () => {
+    expect(roomColor(room(1, 'cuisine', '#3b82f6'))).toBe('#3b82f6')
+    expect(roomColor(room(1, 'cuisine'))).toBe('#f59e0b')
+    expect(ROOM_COLORS.slice(0, 8)).toContain(roomColor(room(7, 'autre')))
+    expect(roomColor(room(7, 'autre'))).not.toBe(roomColor(room(8, 'autre')))
+  })
+
+  it('choisir puis retirer la couleur d’une seule pièce', () => {
+    const model = { ...emptyModel(), rooms: [room(1, 'cuisine'), room(2, 'autre')] }
+    const colored = setRoomColor(model, 2, '#ec4899')
+    expect(colored.rooms[1].color).toBe('#ec4899')
+    expect(colored.rooms[0]).toBe(model.rooms[0])
+    expect('color' in setRoomColor(colored, 2, undefined).rooms[1]).toBe(false)
   })
 })

@@ -6,7 +6,7 @@ import { useBlobUrl } from '../useBlobUrl'
 import { cameraOffset, clampZoom3d, floorColor, frontWallScale, hasWebGL, isDesktopScreen, metersPerPixel, nearestPoint, panTarget, pinPosition, pixelRatioFor, STYLE, toWorld } from './scene3d'
 import { wallPieces } from './openings'
 import { floorHoles, objectBoxes, OBJECT_SPECS } from './objects'
-import { itemOpacity, roomOfPoint, wallTouchesRoom } from './rooms'
+import { itemOpacity, roomColor, roomOfPoint, wallTouchesRoom } from './rooms'
 import { DEFAULT_LEGEND, loadLegend, saveLegend, type LegendSettings } from './legend'
 import { emptyModel, type ModelObject, type PlanModel, type PlanSize, type Room, type Wall } from './types'
 import type { StackLevel } from './floors'
@@ -245,7 +245,8 @@ export function View3D({
           shape.holes.push(new THREE.Path(hole.map((p) => new THREE.Vector2(p.x, -p.z))))
         }
         const geometry = li === 0 ? new THREE.ShapeGeometry(shape) : new THREE.ExtrudeGeometry(shape, { depth: SLAB_THICKNESS, bevelEnabled: false })
-        const color = floorColor(room.type)
+        // pièce personnalisée : même couleur que sur le plan ; sinon parquet ou carrelage
+        const color = room.color ?? (room.type === 'autre' ? roomColor(room) : floorColor(room.type))
         const material = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: FLOOR_OPACITY, depthWrite: false, side: THREE.DoubleSide })
         const mesh = new THREE.Mesh(geometry, material)
         mesh.receiveShadow = true

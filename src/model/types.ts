@@ -36,6 +36,8 @@ export interface Room {
   name: string
   type: RoomType
   points: Point[]
+  /** Couleur choisie (absente : couleur selon le type) */
+  color?: string
 }
 
 export type ObjectType =

@@ -15,7 +15,7 @@ import { AiPanel } from './AiPanel'
 import { loadAiKey } from './aiKey'
 import { AI_ERROR_MESSAGES, askAiForModel, kindOfError } from './aiCall'
 import { modelFromAi } from './aiModel'
-import { addRoom, moveRoomCorner, removeRoom, roomCornerAt, ROOM_PRESETS } from './rooms'
+import { addRoom, moveRoomCorner, removeRoom, roomColor, roomCornerAt, ROOM_COLORS, ROOM_PRESETS, setRoomColor } from './rooms'
 import { snapPlacement } from './snap'
 import { saveFloorOf, saveFloorOffset, saveModel } from './store'
 import { canStackOn, offsetToPercent, stackOf, type FloorPlan } from './floors'
@@ -45,6 +45,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   const [tab, setTab] = useState<EditorTab>('murs')
   const [corners, setCorners] = useState<Point[]>([])
   const [naming, setNaming] = useState(false)
+  const [selectedRoom, setSelectedRoom] = useState<number | undefined>(undefined)
   const [customName, setCustomName] = useState('')
   const [objType, setObjType] = useState<ObjectType>('canape')
   const [selectedObj, setSelectedObj] = useState<number | undefined>(undefined)
@@ -345,6 +346,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     setCorners([])
     setNaming(false)
     setCustomName('')
+    setSelectedRoom(undefined)
     setSelectedObj(undefined)
     setSelectedOpening(undefined)
   }
@@ -369,6 +371,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
   }
 
   const selectedObject = model.objects.find((o) => o.id === selectedObj)
+  const roomPicked = model.rooms.find((r) => r.id === selectedRoom)
 
   /** Raccourcis clavier (PC) : Ctrl+Z, et pour l'objet choisi Suppr, R et les flèches. */
   useEffect(() => {
@@ -592,6 +595,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
             </div>
           </>
         ) : (
+          <>
           <div className="chips">
             {undoChip}
             <button className="chip" onClick={() => setCorners(corners.slice(0, -1))} disabled={corners.length === 0}>
@@ -600,12 +604,39 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
             <button className="chip" onClick={() => setNaming(true)} disabled={corners.length < 3}>
               ✓ Terminer la pièce
             </button>
+          </div>
+          <div className="chips">
             {model.rooms.map((r) => (
-              <button key={r.id} className="chip" onClick={() => void deleteRoom(r.id, r.name)}>
-                🗑 {r.name}
+              <button
+                key={r.id}
+                className={'chip' + (r.id === selectedRoom ? ' active' : '')}
+                onClick={() => setSelectedRoom(r.id === selectedRoom ? undefined : r.id)}
+              >
+                <span className="swatch-dot" style={{ background: roomColor(r) }} />
+                {r.name}
               </button>
             ))}
           </div>
+          {roomPicked && (
+            <div className="chips wrap swatches" role="group" aria-label={`Couleur de ${roomPicked.name}`}>
+              {ROOM_COLORS.map((c) => (
+                <button
+                  key={c}
+                  className={'swatch' + (roomPicked.color === c ? ' active' : '')}
+                  style={{ background: c }}
+                  aria-label={`Couleur ${c}`}
+                  onClick={() => commit(setRoomColor(model, roomPicked.id, c))}
+                />
+              ))}
+              <button className="chip" disabled={!roomPicked.color} onClick={() => commit(setRoomColor(model, roomPicked.id, undefined))}>
+                Couleur d’origine
+              </button>
+              <button className="chip" onClick={() => void deleteRoom(roomPicked.id, roomPicked.name)}>
+                🗑 Supprimer
+              </button>
+            </div>
+          )}
+          </>
         )}
       </div>
 
@@ -633,7 +664,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                   key={r.id}
                   className="room-shape"
                   points={r.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                  fill={ROOM_PRESETS.find((x) => x.type === r.type)?.color ?? '#a8a29e'}
+                  fill={roomColor(r)}
                 />
               ))}
               {corners.length > 1 && (
