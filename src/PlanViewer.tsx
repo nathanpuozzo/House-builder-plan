@@ -9,6 +9,7 @@ import { useZoomPan } from './useZoomPan'
 import { ZoomBar } from './ZoomBar'
 import { View3D } from './model/View3D'
 import { ModelEditor } from './model/ModelEditor'
+import { startMode } from './model/viewMode'
 import { stackLevels, stackOf } from './model/floors'
 import { PIN_SCALE, hitPin, percentToScreen, screenToPercent } from './zoom'
 
@@ -30,7 +31,7 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
   const tasks = useTasks(plan.id)
   const [draft, setDraft] = useState<Draft | undefined>(undefined)
   const [moving, setMoving] = useState<Task | undefined>(undefined)
-  const [mode, setMode] = useState<'plan' | 'editor' | 'view3d'>('plan')
+  const [mode, setMode] = useState<'plan' | 'editor' | 'view3d'>(() => startMode(plan.model))
   const [allPlans, setAllPlans] = useState<Plan[] | undefined>(undefined)
   // Tous les plans, relus à l'ouverture de la 3D : pour empiler les étages
   useEffect(() => {
@@ -101,6 +102,14 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
     />
   )
 
+  const switcher = (
+    <div className="chips view-switch">
+      <button className={'chip' + (mode === 'view3d' ? ' active' : '')} onClick={() => setMode('view3d')}>🏠 3D</button>
+      <button className={'chip' + (mode === 'plan' ? ' active' : '')} onClick={() => setMode('plan')}>🗺 Plan</button>
+      <button className="chip view-switch-edit" onClick={() => setMode('editor')}>🧱 Modifier</button>
+    </div>
+  )
+
   if (mode === 'view3d')
     return (
       <div className="viewer">
@@ -113,7 +122,8 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
           onOpenTask={(task) => setDraft({ kind: 'edit', task })}
           sheetOpen={draft !== undefined}
           selectedTaskId={draft?.kind === 'edit' ? draft.task.id : undefined}
-          onClose={() => setMode('plan')}
+          onClose={onBack}
+          switcher={switcher}
           onEditModel={() => setMode('editor')}
         />
         {draft?.kind === 'edit' && (
@@ -130,7 +140,7 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
         )}
       </div>
     )
-  if (mode === 'editor') return <ModelEditor plan={plan} onClose={() => setMode('plan')} />
+  if (mode === 'editor') return <ModelEditor plan={plan} onClose={() => setMode(startMode(plan.model))} />
 
   const openTaskId = draft?.kind === 'edit' ? draft.task.id : undefined
 
@@ -141,6 +151,7 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
         <strong className="viewer-title">{plan.name}</strong>
         <button className="btn danger icon" onClick={remove} aria-label="Supprimer ce plan">🗑</button>
       </div>
+      {!draft && !moving && switcher}
 
       <div ref={box} className="viewer-area" {...handlers}>
         {url && w > 0 && (
@@ -159,12 +170,6 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
 
       {moving && <MoveBar title={moving.title} onCancel={() => setMoving(undefined)} />}
       {!draft && !moving && <p className="viewer-hint">Touchez le plan pour ajouter une tâche</p>}
-      {!draft && !moving && (
-        <div className="viewer-bar">
-          <button className="btn" onClick={() => setMode('editor')}>🧱 Murs et pièces</button>
-          <button className="btn" onClick={() => setMode('view3d')}>🏠 Vue 3D</button>
-        </div>
-      )}
       {!draft && <ZoomBar zoomBy={zoomBy} recenter={recenter} />}
 
       {draft && (

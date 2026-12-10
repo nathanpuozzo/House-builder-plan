@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Plan, Task } from '../db'
 import { STATUS_COLOR } from '../status'
 import type { TaskWithStatus } from '../useTasks'
-import { useBackButton } from '../backButton'
 import { useBlobUrl } from '../useBlobUrl'
 import { cameraOffset, clampZoom3d, floorColor, frontWallScale, hasWebGL, isDesktopScreen, metersPerPixel, nearestPoint, panTarget, pinPosition, pixelRatioFor, STYLE, toWorld } from './scene3d'
 import { wallPieces } from './openings'
@@ -53,6 +52,7 @@ export function View3D({
   selectedTaskId,
   onClose,
   onEditModel,
+  switcher,
   levels,
 }: {
   plan: Plan
@@ -66,8 +66,9 @@ export function View3D({
   selectedTaskId?: number
   onClose: () => void
   onEditModel: () => void
+  /** Boutons 3D / Plan / Modifier, sous la barre du haut. */
+  switcher: ReactNode
 }) {
-  useBackButton(onClose)
   const tasksRef = useRef(tasks)
   const openTaskRef = useRef(onOpenTask)
   useEffect(() => {
@@ -655,13 +656,14 @@ export function View3D({
     <>
       <div className="viewer-bar">
         <button className="btn" onClick={onClose}>← Retour</button>
-        <strong className="viewer-title">Vue 3D</strong>
+        <strong className="viewer-title">{plan.name}</strong>
         {webgl && hasWalls && (
           <button className={'btn' + (legendOpen ? ' primary' : '')} onClick={() => setLegendOpen(!legendOpen)}>
             Légende
           </button>
         )}
       </div>
+      {!sheetOpen && switcher}
       {legendOpen && webgl && hasWalls && (
         <div className="legend-panel">
           {(
