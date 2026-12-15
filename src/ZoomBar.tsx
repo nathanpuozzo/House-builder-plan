@@ -1,3 +1,5 @@
+import { Icon } from './icons'
+
 /** Barre de boutons − / Recentrer / ＋ (zoom au doigt aussi possible en pinçant). `floating` : petits boutons posés sur le plan. */
 export function ZoomBar({
   zoomBy, recenter, floating,
@@ -9,9 +11,15 @@ export function ZoomBar({
   if (floating) {
     return (
       <div className="zoom-float">
-        <button className="btn icon" onClick={() => zoomBy(1.5)} aria-label="Zoomer">＋</button>
-        <button className="btn icon" onClick={() => zoomBy(1 / 1.5)} aria-label="Dézoomer">−</button>
-        <button className="btn icon" onClick={recenter} aria-label="Recentrer">⌖</button>
+        <button className="round-btn" onClick={() => zoomBy(1.5)} aria-label="Zoomer">
+          <Icon name="plus" />
+        </button>
+        <button className="round-btn" onClick={() => zoomBy(1 / 1.5)} aria-label="Dézoomer">
+          <Icon name="minus" />
+        </button>
+        <button className="round-btn" onClick={recenter} aria-label="Recentrer">
+          <Icon name="target" />
+        </button>
       </div>
     )
   }

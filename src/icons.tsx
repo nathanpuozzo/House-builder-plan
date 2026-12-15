@@ -116,6 +116,7 @@ const PATHS = {
       <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
     </>
   ),
+  minus: <path d="M5 12h14" />,
   warning: (
     <>
       <path d="M12 3 2 20h20z" />
