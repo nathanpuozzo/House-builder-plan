@@ -4,6 +4,7 @@ import { useBackButton } from './backButton'
 import { confirmDialog } from './confirmDialog'
 import { useZoomPan } from './useZoomPan'
 import { ZoomBar } from './ZoomBar'
+import { Icon } from './icons'
 
 /** Une photo telle qu'affichée : `key` est son identifiant (base de données ou temporaire). */
 export interface PhotoRow {
@@ -43,12 +44,14 @@ function FullPhoto({ photo, onClose, onDelete }: { photo: PhotoRow; onClose: () 
   return (
     <div className="fullscreen">
       <div className="viewer-bar">
-        <button className="btn" onClick={onClose}>← Retour</button>
+        <button className="quiet-btn" onClick={onClose}>
+          <Icon name="back" /> Retour
+        </button>
         <button
-          className="btn danger"
+          className="quiet-btn danger"
           onClick={async () => (await confirmDialog('Supprimer cette photo ?')) && onDelete()}
         >
-          🗑 Supprimer
+          <Icon name="trash" /> Supprimer
         </button>
       </div>
       <div ref={box} className="viewer-area" {...handlers}>
@@ -99,10 +102,14 @@ export function PhotoSection({
 
   return (
     <section className="photos">
-      <h3>Photos {photos.length > 0 && <span className="muted">({photos.length})</span>}</h3>
-      <div className="row">
-        <button className="btn" disabled={busy} onClick={() => camera.current?.click()}>📷 Prendre une photo</button>
-        <button className="btn" disabled={busy} onClick={() => gallery.current?.click()}>🖼 Galerie</button>
+      <div className="photos-head">
+        <h3>Photos {photos.length > 0 && <span className="muted">({photos.length})</span>}</h3>
+        <button className="quiet-btn" disabled={busy} onClick={() => camera.current?.click()}>
+          <Icon name="camera" /> Photo
+        </button>
+        <button className="quiet-btn" disabled={busy} onClick={() => gallery.current?.click()}>
+          <Icon name="image" /> Galerie
+        </button>
       </div>
       {busy && <p className="muted small">Enregistrement de la photo…</p>}
       {error && <p className="error small">{error}</p>}

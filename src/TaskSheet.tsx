@@ -6,7 +6,10 @@ import { useBackButton } from './backButton'
 import { confirmDialog } from './confirmDialog'
 import { GuideSection } from './GuideSection'
 import { PhotoSection, type PhotoRow } from './PhotoSection'
-import { nextStep, STATUS_ICON, STATUS_LABEL, statusOf } from './status'
+import { Icon } from './icons'
+import { nextStep, STATUS_LABEL, statusOf } from './status'
+
+const STATUS_GLYPH = { todo: 'circle', doing: 'half', done: 'check' } as const
 
 const SUGGESTIONS = ['Peinture', 'Électricité', 'Plomberie', 'Menuiserie', 'Jardin', 'Réparation']
 
@@ -32,6 +35,7 @@ function StepList({
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const next = nextStep(rows)
+  const doneCount = rows.filter((r) => r.done).length
   // Replié : seulement la prochaine étape. Déplié (ou aucune étape) : toute la liste et la saisie.
   const expanded = open || rows.length === 0
   const shown = expanded ? rows : next ? [next] : []
@@ -45,11 +49,28 @@ function StepList({
 
   return (
     <section className="steps">
-      <h3>Étapes</h3>
+      <div className="steps-head">
+        <h3>Étapes</h3>
+        {rows.length > 0 && (
+          <span className="steps-count">
+            {doneCount} sur {rows.length}
+          </span>
+        )}
+      </div>
+      {rows.length > 0 && (
+        <span className="progress" role="img" aria-label={`${doneCount} étapes faites sur ${rows.length}`}>
+          <span className="seg done" style={{ flexGrow: doneCount }} />
+          <span className="seg todo" style={{ flexGrow: rows.length - doneCount }} />
+        </span>
+      )}
       {rows.length === 0 && (
         <p className="muted small">Ajoutez vos étapes une par une. Cochez-les au fur et à mesure.</p>
       )}
-      {!expanded && !next && <p className="muted small">✓ Toutes les étapes sont terminées</p>}
+      {!expanded && !next && (
+        <p className="muted small">
+          <Icon name="check" /> Toutes les étapes sont terminées
+        </p>
+      )}
       {shown.map((r) => (
         <div key={r.key} className={'step' + (r.done ? ' done' : '')}>
           <button
@@ -59,15 +80,22 @@ function StepList({
             aria-label={r.text}
             onClick={() => onToggle(r.key)}
           >
-            {r.done ? '✓' : ''}
+            {r.done && <Icon name="check" />}
           </button>
           <span className="step-text">{r.text}</span>
-          <button className="step-x" aria-label={`Supprimer l'étape ${r.text}`} onClick={() => onRemove(r.key)}>✕</button>
+          <button
+            className="step-x"
+            aria-label={`Supprimer l'étape ${r.text}`}
+            onClick={async () => (await confirmDialog(`Supprimer l'étape « ${r.text} » ?`)) && onRemove(r.key)}
+          >
+            <Icon name="x" />
+          </button>
         </div>
       ))}
       {rows.length > 0 && (
         <button className="link-toggle" onClick={() => setOpen(!open)}>
-          {open ? '▴ Réduire' : `▾ Toutes les étapes (${rows.length})`}
+          <Icon name={open ? 'chevronUp' : 'chevronDown'} />
+          {open ? 'Réduire' : `Toutes les étapes (${rows.length})`}
         </button>
       )}
       {expanded && (
@@ -79,7 +107,9 @@ function StepList({
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && add()}
         />
-        <button className="btn primary icon" disabled={!text.trim()} onClick={add} aria-label="Ajouter l'étape">＋</button>
+        <button className="btn primary icon" disabled={!text.trim()} onClick={add} aria-label="Ajouter l'étape">
+          <Icon name="plus" />
+        </button>
       </div>
       )}
     </section>
@@ -101,6 +131,7 @@ export function TaskSheet({
   const [description, setDescription] = useState(existing?.description ?? '')
   const [manualDone, setManualDone] = useState(existing?.doneManually ?? false)
   const [typeOpen, setTypeOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const descRef = useRef<HTMLTextAreaElement>(null)
   // la description s'agrandit pour montrer tout son texte
   useLayoutEffect(() => {
@@ -216,11 +247,27 @@ export function TaskSheet({
     <div className="sheet">
       <div className="sheet-head">
         <h2>{draft.kind === 'new' ? 'Nouvelle tâche' : 'Tâche'}</h2>
-        <button className="link-toggle small" onClick={() => setTypeOpen(!typeOpen)}>
-          {SUGGESTIONS.includes(title) ? title : 'Type'} {typeOpen ? '▴' : '▾'}
-        </button>
-        <span className={'badge ' + status}>{STATUS_ICON[status]} {STATUS_LABEL[status]}</span>
+        <span className={'badge ' + status}>
+          <Icon name={STATUS_GLYPH[status]} /> {STATUS_LABEL[status]}
+        </span>
+        {draft.kind === 'edit' && (
+          <button className={'quiet-btn' + (moreOpen ? ' on' : '')} aria-label="Plus d'actions" aria-pressed={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
+            <Icon name="more" />
+          </button>
+        )}
       </div>
+      {moreOpen && draft.kind === 'edit' && (
+        <div className="sheet-more">
+          {onMove && (
+            <button className="quiet-btn" onClick={move}>
+              <Icon name="pin" /> Déplacer l'épingle
+            </button>
+          )}
+          <button className="quiet-btn danger" onClick={remove}>
+            <Icon name="trash" /> Supprimer la tâche
+          </button>
+        </div>
+      )}
       {typeOpen && (
         <div className="chips">
           {SUGGESTIONS.map((s) => (
@@ -245,6 +292,10 @@ export function TaskSheet({
         value={description}
         onChange={(e) => setDescription(e.target.value)}
       />
+      <button className="link-toggle" onClick={() => setTypeOpen(!typeOpen)}>
+        <Icon name={typeOpen ? 'chevronUp' : 'chevronDown'} />
+        {SUGGESTIONS.includes(title) ? title : 'Type de travail'}
+      </button>
       <StepList rows={rows} onToggle={toggle} onAdd={addStep} onRemove={removeStep} />
       {rows.length === 0 && (
         <div className={'step finish' + (manualDone ? ' done' : '')}>
@@ -255,7 +306,7 @@ export function TaskSheet({
             aria-label="Tâche terminée"
             onClick={toggleManualDone}
           >
-            {manualDone ? '✓' : ''}
+            {manualDone && <Icon name="check" />}
           </button>
           <span className="step-text">{manualDone ? 'Tâche terminée' : 'Marquer la tâche comme terminée'}</span>
         </div>
@@ -264,18 +315,14 @@ export function TaskSheet({
       {existing ? (
         <GuideSection taskId={existing.id} title={title} description={description} />
       ) : (
-        <p className="muted small">🛠 Enregistre la tâche pour créer un guide IA.</p>
+        <p className="muted small">
+          <Icon name="sparkle" /> Enregistre la tâche pour créer un guide IA.
+        </p>
       )}
-      <div className="row">
+      <div className="sheet-actions">
         <button className="btn" onClick={onClose}>{draft.kind === 'new' ? 'Annuler' : 'Fermer'}</button>
         <button className="btn primary" disabled={!title.trim()} onClick={save}>Enregistrer</button>
       </div>
-      {draft.kind === 'edit' && onMove && (
-        <button className="btn" onClick={move}>📍 Déplacer l'épingle</button>
-      )}
-      {draft.kind === 'edit' && (
-        <button className="btn danger" onClick={remove}>Supprimer cette tâche</button>
-      )}
     </div>
   )
 }

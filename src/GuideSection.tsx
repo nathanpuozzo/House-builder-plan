@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { liveQuery } from 'dexie'
 import { db } from './db'
+import { Icon } from './icons'
 import { GuidePage } from './GuidePage'
 import { guideRun, subscribeGuideRuns } from './model/guideRuns'
 
@@ -17,8 +18,8 @@ export function GuideSection({ taskId, title, description }: { taskId: number; t
 
   return (
     <>
-      <button className="btn" onClick={() => setOpen(true)}>
-        🛠 Guide IA {busy ? '⏳' : error ? '⚠️' : hasGuide ? '✓' : ''}
+      <button className="quiet-btn guide-btn" onClick={() => setOpen(true)}>
+        <Icon name="sparkle" /> Guide IA{busy ? ' · en cours…' : error ? ' · erreur' : hasGuide ? ' · prêt' : ''}
       </button>
       {open && <GuidePage taskId={taskId} title={title} description={description} onClose={() => setOpen(false)} />}
     </>

@@ -1902,3 +1902,109 @@ body {
     margin-right: 4px;
   }
 }
+
+/* ==== Fiche de tâche : barre d'actions fixe, avancement, icônes ==== */
+.sheet .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.sheet .check .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.sheet-head .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  background-clip: padding-box;
+}
+
+.sheet-head .badge.doing {
+  background: var(--orange-dark);
+}
+
+.sheet-head .badge .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.sheet-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.steps-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.steps-count {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.steps .progress {
+  margin: 2px 0 4px;
+}
+
+.link-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-x {
+  display: grid;
+  place-items: center;
+}
+
+.add-step .btn.icon {
+  display: grid;
+  place-items: center;
+}
+
+.photos-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.photos-head h3 {
+  margin-right: auto;
+}
+
+.guide-btn {
+  align-self: flex-start;
+}
+
+.sheet-actions {
+  position: sticky;
+  bottom: -18px;
+  z-index: 1;
+  display: flex;
+  gap: 10px;
+  margin: 0 -14px -18px;
+  padding: 10px 14px calc(14px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid #e7e5e4;
+}
+
+.sheet-actions .btn {
+  flex: 1;
+}
+
+.viewer {
+  background: #e7e5e4;
+}
+
+@media (min-width: 900px) and (pointer: fine) {
+  .viewer {
+    background: linear-gradient(90deg, var(--bg) 340px, #e7e5e4 340px);
+  }
+}
