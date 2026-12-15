@@ -10,6 +10,7 @@ import { useBlobUrl } from './useBlobUrl'
 import { registerSW } from 'virtual:pwa-register'
 import { BackupScreen } from './BackupScreen'
 import { useThumb } from './model/thumb'
+import { BrandMark, Icon } from './icons'
 import { getStorageInfo, isSpaceLow, requestPersistence } from './storage'
 
 const SUGGESTIONS = ['Rez-de-chaussée', 'Étage', 'Sous-sol', 'Jardin']
@@ -62,9 +63,18 @@ function PlanCard({ plan, onOpen }: { plan: PlanWithStats; onOpen: () => void })
           .join(' · ')
   return (
     <button className="card" onClick={onOpen}>
-      <img className={thumb ? 'thumb3d' : undefined} src={url} alt="" />
-      <span>
+      <span className="thumb">
+        <img className={thumb ? 'thumb3d' : 'thumb-photo'} src={url} alt="" />
+      </span>
+      <span className="card-body">
         <span className="name">{plan.name}</span>
+        {plan.total > 0 && (
+          <span className="progress" role="img" aria-label={summary}>
+            <span className="seg done" style={{ flexGrow: plan.done }} />
+            <span className="seg doing" style={{ flexGrow: plan.doing }} />
+            <span className="seg todo" style={{ flexGrow: plan.total - plan.done - plan.doing }} />
+          </span>
+        )}
         <span className="muted small meta">{summary}</span>
       </span>
     </button>
@@ -151,6 +161,7 @@ export default function App() {
   const openPlan = plans?.find((p) => p.id === openId)
 
   let content
+  let home = false
   if (showBackup) {
     content = <BackupScreen onBack={() => setShowBackup(false)} />
   } else if (newFile) {
@@ -163,34 +174,50 @@ export default function App() {
       </>
     )
   } else {
+    home = true
     content = (
       <>
+        <header className="home-head">
+          <span className="brand">
+            <BrandMark />
+            <h1>Petits travaux</h1>
+          </span>
+          <button className="quiet-btn" onClick={() => setShowBackup(true)} aria-label="Sauvegarde">
+            <Icon name="save" />
+            <span className="quiet-label">Sauvegarde</span>
+          </button>
+        </header>
         {updateReady && (
           <button className="banner" onClick={update}>
-            🔄 Nouvelle version disponible : toucher pour mettre à jour
+            <Icon name="refresh" /> Nouvelle version disponible : toucher pour mettre à jour
           </button>
         )}
         {spaceLow && (
           <button className="banner warn" onClick={() => setShowBackup(true)}>
-            ⚠️ Il reste peu de place sur le téléphone. Toucher pour voir.
+            <Icon name="warning" /> Il reste peu de place sur le téléphone. Toucher pour voir.
           </button>
         )}
-        <h1>Mes plans</h1>
-        {plans === undefined ? null : plans.length === 0 ? (
+        <h2 className="home-sub">Mes plans</h2>
+        {plans !== undefined && plans.length === 0 && (
           <p className="muted">Aucun plan pour l'instant. Ajoutez la photo d'un plan pour commencer.</p>
-        ) : (
-          plans.map((p) => <PlanCard key={p.id} plan={p} onOpen={() => setOpenId(p.id)} />)
         )}
-        <button className="btn primary" onClick={() => fileInput.current?.click()}>
-          ＋ Ajouter un plan
-        </button>
-        <button className="btn" onClick={() => setShowBackup(true)}>💾 Sauvegarde</button>
+        {plans !== undefined && (
+          <div className="plan-grid">
+            {plans.map((p) => (
+              <PlanCard key={p.id} plan={p} onOpen={() => setOpenId(p.id)} />
+            ))}
+            <button className="card add-tile" onClick={() => fileInput.current?.click()}>
+              <Icon name="plus" />
+              Ajouter un plan
+            </button>
+          </div>
+        )}
       </>
     )
   }
 
   return (
-    <main className="app">
+    <main className={'app' + (home ? ' home' : '')}>
       {content}
       <input
         ref={fileInput}
