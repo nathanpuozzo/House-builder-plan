@@ -10,6 +10,7 @@ import { addWall, removeWall, snapPoint, wallAt } from './geometry'
 import { addObject, effectiveSize, isStackable, isSupport, moveObject, objectAt, OBJECT_SPECS, removeObject, rotateObject, updateObject } from './objects'
 import { addOpening, openingAt, openingHit, openingSegment, OPENING_SPECS, removeOpening, setOpeningWidth } from './openings'
 import { MeterField } from './MeterField'
+import { Icon } from '../icons'
 import { showObjectLabel } from './labels'
 import { AiPanel } from './AiPanel'
 import { loadAiKey } from './aiKey'
@@ -21,6 +22,42 @@ import { saveFloorOf, saveFloorOffset, saveModel } from './store'
 import { canStackOn, offsetToPercent, stackOf, type FloorPlan } from './floors'
 import { db } from '../db'
 import { emptyModel, type ObjectType, type OpeningKind, type PlanModel, type Point, type RoomType, type Rotation, type WallKind } from './types'
+
+/** Catalogue d'objets rangé par pièce (les 23 types, chacun une seule fois). */
+const OBJECT_GROUPS: { title: string; types: ObjectType[] }[] = [
+  { title: 'Structure', types: ['escalier', 'tremie', 'rambarde'] },
+  { title: 'Cuisine', types: ['cuisine', 'plan-travail', 'evier', 'taque', 'colonne', 'frigo'] },
+  { title: 'Salon et séjour', types: ['canape', 'tv', 'meuble-tv', 'table', 'table-basse', 'etagere', 'plante', 'lampe'] },
+  { title: 'Chambre et bureau', types: ['lit', 'commode', 'bureau'] },
+  { title: 'Salle de bain', types: ['baignoire', 'douche', 'wc'] },
+]
+
+/** Texte d'aide « au doigt » → version « à la souris » (PC). */
+function mouseText(touch: string): string {
+  return touch
+    .replace('Appui prolongé puis glisse : le rez bleu suit ton doigt', 'Glisse : le rez bleu suit la souris')
+    .replace(/Touchez/g, 'Cliquez')
+    .replace(/Touche /g, 'Clique ')
+    .replace(/touchez/g, 'cliquez')
+    .replace(/touche /g, 'clique ')
+}
+
+/** Tuile du catalogue : un petit rectangle à l'échelle de l'objet, dans sa couleur du plan. */
+function ObjectTile({ type, active, onPick }: { type: ObjectType; active: boolean; onPick: () => void }) {
+  const spec = OBJECT_SPECS[type]
+  const longest = Math.max(spec.w, spec.d)
+  return (
+    <button className="tile" aria-pressed={active} onClick={onPick}>
+      <span className="tile-slot">
+        <span
+          className="tile-shape"
+          style={{ width: Math.max(6, (spec.w / longest) * 30), height: Math.max(6, (spec.d / longest) * 30), background: spec.color }}
+        />
+      </span>
+      {spec.label}
+    </button>
+  )
+}
 
 /** Onglets de l'éditeur (étendu aux pièces et aux objets dans les tâches suivantes). */
 export type EditorTab = 'murs' | 'pieces' | 'objets' | 'ouvertures' | 'calage'
@@ -413,17 +450,47 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
     { key: `${wall.id}b`, x: wall.x2, y: wall.y2 },
   ])
 
+  const hintText: string =
+    tab === 'calage'
+              ? 'Appui prolongé puis glisse : le rez bleu suit ton doigt'
+              : tab === 'ouvertures'
+              ? 'Touchez un mur pour y poser la porte, la fenêtre ou la baie'
+              : tab === 'objets'
+              ? 'Choisissez un objet, puis touchez le plan pour le placer'
+              : tab === 'pieces'
+              ? naming
+                ? 'Choisissez le type de pièce'
+                : corners.length === 0 && model.rooms.length > 0
+                  ? 'Glisse un coin bleu pour le déplacer, ou touche le plan pour une nouvelle pièce'
+                  : corners.length < 3
+                  ? 'Touchez les coins de la pièce, un par un'
+                  : 'Continuez, ou touchez « Terminer la pièce »'
+              : erasing
+              ? 'Touchez un mur pour le supprimer'
+              : anchor
+                ? 'Touchez le point suivant du mur'
+                : 'Touchez le point de départ d’un mur'
+
   const undoChip = (
-    <button className="chip" onClick={undo} disabled={!canUndo}>↩ Annuler</button>
+    <button className="chip" onClick={undo} disabled={!canUndo} title="Annuler (Ctrl+Z)">
+      <Icon name="undo" /> Annuler
+    </button>
   )
 
   return (
     <div className="viewer editor">
       <div className="viewer-bar editor-top">
-        <button className="btn" onClick={onClose}>← Fermer</button>
+        <button className="quiet-btn" onClick={onClose}>
+          <Icon name="back" /> Fermer
+        </button>
         <strong className="viewer-title">Maquette</strong>
-        <button className="btn ai-btn" disabled={aiBusy} onClick={() => void createWithAi()}>✨ IA</button>
-        <button className="btn icon settings-btn" aria-label="Réglages" onClick={() => setSettingsOpen(!settingsOpen)}>⋯</button>
+        <button className="quiet-btn ai-btn" disabled={aiBusy} onClick={() => void createWithAi()}>
+          <Icon name="sparkle" /> IA
+        </button>
+        <button className={'quiet-btn settings-btn' + (settingsOpen ? ' on' : '')} aria-label="Réglages" aria-pressed={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>
+          <Icon name="sliders" />
+          <span className="settings-label">Réglages</span>
+        </button>
       </div>
 
       <div className="editor-ai">
@@ -468,7 +535,10 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           </div>
         )}
         <div className="chips">
-          <button className="chip" onClick={() => setAiPanel(true)}>Clé IA</button>
+          <span className="editor-label">Intelligence artificielle :</span>
+          <button className="chip" onClick={() => setAiPanel(true)}>
+            <Icon name="sparkle" /> Clé IA
+          </button>
         </div>
       </div>
 
@@ -483,9 +553,11 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
               Cloison
             </button>
             <button className={'chip' + (erasing ? ' active' : '')} onClick={() => { setErasing(!erasing); setAnchor(undefined) }}>
-              🗑 Effacer
+              <Icon name="trash" /> Effacer
             </button>
-            <button className="chip" onClick={() => setAnchor(undefined)} disabled={!anchor}>Terminer</button>
+            <button className="chip" onClick={() => setAnchor(undefined)} disabled={!anchor}>
+              <Icon name="check" /> Terminer
+            </button>
           </div>
         ) : tab === 'calage' && base ? (
           <div className="chips">
@@ -527,7 +599,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                   setSelectedOpening(undefined)
                 }}
               >
-                🗑 Supprimer
+                <Icon name="trash" /> Supprimer
               </button>
             </div>
             {selectedOpeningObj && (
@@ -538,20 +610,25 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           </>
         ) : tab === 'objets' ? (
           <>
-            <div className="chips widths object-list">
-              {(Object.keys(OBJECT_SPECS) as ObjectType[]).map((t) => (
-                <button key={t} className={'chip' + (objType === t ? ' active' : '')} onClick={() => setObjType(t)}>
-                  {OBJECT_SPECS[t].label}
-                </button>
+            <div className="object-catalog">
+              {OBJECT_GROUPS.map((g) => (
+                <div key={g.title} className="catalog-group">
+                  <p className="catalog-title">{g.title}</p>
+                  <div className="catalog-grid">
+                    {g.types.map((t) => (
+                      <ObjectTile key={t} type={t} active={objType === t} onPick={() => setObjType(t)} />
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
             <div className="chips">
               {undoChip}
-              <button className="chip" disabled={selectedObj === undefined} onClick={() => selectedObj !== undefined && commit(rotateObject(model, selectedObj))}>
-                ↻ Tourner
+              <button className="chip" disabled={selectedObj === undefined} title="Tourner (R)" onClick={() => selectedObj !== undefined && commit(rotateObject(model, selectedObj))}>
+                <Icon name="turnRight" /> Tourner
               </button>
-              <button className="chip" disabled={selectedObj === undefined} onClick={() => void deleteObject()}>
-                🗑 Supprimer
+              <button className="chip" disabled={selectedObj === undefined} title="Supprimer (Suppr)" onClick={() => void deleteObject()}>
+                <Icon name="trash" /> Supprimer
               </button>
             </div>
             {selectedObject && (
@@ -566,11 +643,14 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                   <MeterField label="Rotation (°)" value={selectedObject.rotation} min={0} max={360} onCommit={(v) => commit(updateObject(model, selectedObject.id, { rotation: v }))} />
                 </span>
               </div>
-              <p className="editor-hint pc-only">Clavier : Suppr supprime · R tourne de 15° · flèches déplacent de 5 cm (Maj : 25 cm) · Ctrl+Z annule.</p>
               </>
             )}
+            <p className="editor-hint shortcuts pc-only">Clavier : Suppr supprime · R tourne de 15° · flèches déplacent de 5 cm (Maj : 25 cm) · Ctrl+Z annule.</p>
             {isStackable(objType) && (
-              <p className="editor-hint">Touchez un meuble pour y poser l’objet.</p>
+              <p className="editor-hint">
+                <span className="hint-touch">Touchez un meuble pour y poser l’objet.</span>
+                <span className="hint-mouse">Cliquez un meuble pour y poser l’objet.</span>
+              </p>
             )}
           </>
         ) : naming ? (
@@ -599,10 +679,10 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
           <div className="chips">
             {undoChip}
             <button className="chip" onClick={() => setCorners(corners.slice(0, -1))} disabled={corners.length === 0}>
-              ↩ Dernier point
+              <Icon name="undo" /> Dernier point
             </button>
             <button className="chip" onClick={() => setNaming(true)} disabled={corners.length < 3}>
-              ✓ Terminer la pièce
+              <Icon name="check" /> Terminer la pièce
             </button>
           </div>
           <div className="chips">
@@ -632,7 +712,7 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
                 Couleur d’origine
               </button>
               <button className="chip" onClick={() => void deleteRoom(roomPicked.id, roomPicked.name)}>
-                🗑 Supprimer
+                <Icon name="trash" /> Supprimer
               </button>
             </div>
           )}
@@ -755,25 +835,8 @@ export function ModelEditor({ plan, onClose }: { plan: Plan; onClose: () => void
       </div>
 
       <p className="viewer-hint">
-        {tab === 'calage'
-          ? 'Appui prolongé puis glisse : le rez bleu suit ton doigt'
-          : tab === 'ouvertures'
-          ? 'Touchez un mur pour y poser la porte, la fenêtre ou la baie'
-          : tab === 'objets'
-          ? 'Choisissez un objet, puis touchez le plan pour le placer'
-          : tab === 'pieces'
-          ? naming
-            ? 'Choisissez le type de pièce'
-            : corners.length === 0 && model.rooms.length > 0
-              ? 'Glisse un coin bleu pour le déplacer, ou touche le plan pour une nouvelle pièce'
-              : corners.length < 3
-              ? 'Touchez les coins de la pièce, un par un'
-              : 'Continuez, ou touchez « Terminer la pièce »'
-          : erasing
-          ? 'Touchez un mur pour le supprimer'
-          : anchor
-            ? 'Touchez le point suivant du mur'
-            : 'Touchez le point de départ d’un mur'}
+        <span className="hint-touch">{hintText}</span>
+        <span className="hint-mouse">{mouseText(hintText)}</span>
       </p>
       <div className="chips tabs editor-tabs">
         <button className={'chip' + (tab === 'murs' ? ' active' : '')} onClick={() => switchTab('murs')}>Murs</button>
