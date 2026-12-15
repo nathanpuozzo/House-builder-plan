@@ -2191,3 +2191,28 @@ body {
     font-size: 14px;
   }
 }
+
+/* ==== Page Guide IA : rubriques à icônes, formulaire replié, colonne PC ==== */
+.guide-page .viewer-bar { background: var(--bg); }
+.guide.solo { max-width: 560px; }
+.guide-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.guide-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.guide-make { display: flex; flex-direction: column; gap: 10px; }
+.guide-label { font-weight: 700; }
+.fold summary { display: flex; align-items: center; gap: 10px; list-style: none; min-height: 52px; padding: 8px 14px; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold-icon { display: inline-flex; color: var(--orange-dark); }
+.fold-title { flex: 1; min-width: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 18px; }
+.fold-count { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: #f5f5f4; color: var(--muted); font-size: 14px; text-align: center; }
+.fold-chevron { display: inline-flex; color: var(--muted); transition: transform 0.15s; }
+.fold[open] > summary .fold-chevron { transform: rotate(180deg); }
+.guide-steps li.in-task { color: var(--muted); }
+.in-task-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 13px; white-space: nowrap; }
+.in-task-tag .icon { width: 14px; height: 14px; }
+@media (min-width: 900px) and (pointer: fine) {
+  .guide:not(.solo) { max-width: 1040px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+  .guide:not(.solo) .guide-side { position: sticky; top: 0; }
+  .guide-page .viewer-bar { flex-wrap: nowrap; width: 100%; max-width: 1064px; margin: 0 auto; gap: 10px; }
+  .guide-page .viewer-bar .viewer-title { order: 0; flex: 1; font-size: 22px; }
+  .guide-page .viewer-bar .quiet-btn { padding: 8px 14px; gap: 8px; }
+}
