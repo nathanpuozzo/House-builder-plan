@@ -7,6 +7,7 @@ import { confirmDialog } from './confirmDialog'
 import { TaskSheet, type Draft } from './TaskSheet'
 import { useZoomPan } from './useZoomPan'
 import { ZoomBar } from './ZoomBar'
+import { Icon } from './icons'
 import { View3D } from './model/View3D'
 import { ModelEditor } from './model/ModelEditor'
 import { startMode } from './model/viewMode'
@@ -107,10 +108,18 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
   )
 
   const switcher = (
-    <div className="chips view-switch">
-      <button className={'chip' + (mode === 'view3d' ? ' active' : '')} onClick={() => setMode('view3d')}>🏠 3D</button>
-      <button className={'chip' + (mode === 'plan' ? ' active' : '')} onClick={() => setMode('plan')}>🗺 Plan</button>
-      <button className="chip view-switch-edit" onClick={() => setMode('editor')}>🧱 Modifier</button>
+    <div className="view-switch">
+      <div className="segmented">
+        <button aria-pressed={mode === 'view3d'} onClick={() => setMode('view3d')}>
+          <Icon name="cube" /> 3D
+        </button>
+        <button aria-pressed={mode === 'plan'} onClick={() => setMode('plan')}>
+          <Icon name="map" /> Plan
+        </button>
+      </div>
+      <button className="quiet-btn" onClick={() => setMode('editor')}>
+        <Icon name="edit" /> Modifier
+      </button>
     </div>
   )
 
@@ -151,9 +160,13 @@ export function PlanViewer({ plan, onBack }: { plan: Plan; onBack: () => void })
   return (
     <div className="viewer">
       <div className="viewer-bar">
-        <button className="btn" onClick={onBack}>← Retour</button>
+        <button className="quiet-btn" onClick={onBack}>
+          <Icon name="back" /> Retour
+        </button>
         <strong className="viewer-title">{plan.name}</strong>
-        <button className="btn danger icon" onClick={remove} aria-label="Supprimer ce plan">🗑</button>
+        <button className="quiet-btn danger" onClick={remove} aria-label="Supprimer ce plan">
+          <Icon name="trash" />
+        </button>
       </div>
       {!draft && !moving && switcher}
 

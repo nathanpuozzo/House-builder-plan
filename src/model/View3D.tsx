@@ -11,6 +11,7 @@ import { DEFAULT_LEGEND, loadLegend, saveLegend, type LegendSettings } from './l
 import { emptyModel, type ModelObject, type PlanModel, type PlanSize, type Room, type Wall } from './types'
 import type { StackLevel } from './floors'
 import { saveThumb } from './thumb'
+import { Icon } from '../icons'
 
 const START_YAW = Math.PI / 4
 const TURN_STEP = Math.PI / 12 // 15°
@@ -186,6 +187,7 @@ export function View3D({
           floors: [] as import('three').MeshLambertMaterial[],
           meshes: [] as import('three').Mesh[],
           sprites: [] as import('three').Sprite[],
+          roomSprites: [] as import('three').Sprite[],
         }
       })
 
@@ -258,6 +260,36 @@ export function View3D({
         parts3d.floors.push(material)
         roomGeometries.push(geometry)
         roomItems.push({ material, room, color, level: li })
+
+        // Nom de la pièce au centre : pastille sombre, toujours lisible sur le sol
+        const rc = toWorld(
+          { x: room.points.reduce((s, pt) => s + pt.x, 0) / room.points.length, y: room.points.reduce((s, pt) => s + pt.y, 0) / room.points.length },
+          plan,
+          model.widthMeters,
+        )
+        const roomCanvas = document.createElement('canvas')
+        roomCanvas.width = 384
+        roomCanvas.height = 72
+        const rg = roomCanvas.getContext('2d')!
+        rg.font = 'bold 36px sans-serif'
+        rg.textAlign = 'center'
+        rg.textBaseline = 'middle'
+        const textWidth = Math.min(360, rg.measureText(room.name).width + 36)
+        rg.fillStyle = 'rgba(28, 25, 23, 0.78)'
+        rg.beginPath()
+        rg.roundRect((384 - textWidth) / 2, 8, textWidth, 56, 28)
+        rg.fill()
+        rg.fillStyle = '#fff'
+        rg.fillText(room.name, 192, 37, 340)
+        const roomTexture = new THREE.CanvasTexture(roomCanvas)
+        const roomSpriteMaterial = new THREE.SpriteMaterial({ map: roomTexture, transparent: true, depthTest: false })
+        const roomSprite = new THREE.Sprite(roomSpriteMaterial)
+        roomSprite.position.set(rc.x, 0.25, rc.z)
+        roomSprite.renderOrder = 9
+        parts3d.group.add(roomSprite)
+        parts3d.roomSprites.push(roomSprite)
+        labels.push({ sprite: roomSprite, aspect: 384 / 72 })
+        labelResources.push({ texture: roomTexture, material: roomSpriteMaterial })
       }
 
       // Objets repères : une boîte par morceau, et une étiquette de taille constante à l'écran
@@ -314,6 +346,7 @@ export function View3D({
       let pinsVisible = legendRef.current.taskPins
       let shownLevel = shownRef.current
       let labelsVisible = legendRef.current.objectNames
+      let roomNamesVisible = true
       /** Une épingle ne s'affiche que si son niveau est en couleurs (le niveau choisi, ou « Tout »). */
       const pinsShown = (level: number) => pinsVisible && (shownLevel === 'tout' || shownLevel === level)
       let selectedPin: number | undefined = selectedTaskRef.current
@@ -322,6 +355,7 @@ export function View3D({
         level: number
         sphere: import('three').Mesh
         halo: import('three').Mesh
+        rim: import('three').Mesh
         line: import('three').Line
         lineGeometry: import('three').BufferGeometry
         materials: import('three').Material[]
@@ -330,6 +364,7 @@ export function View3D({
         for (const item of pinItems) {
           scene.remove(item.sphere)
           scene.remove(item.halo)
+          scene.remove(item.rim)
           scene.remove(item.line)
           item.lineGeometry.dispose()
           item.materials.forEach((m) => m.dispose())
@@ -343,7 +378,8 @@ export function View3D({
           if (level < 0) continue
           const at = levelsList[level]
           const pos = pinPosition(task, at.size, at.model, at.offsetY, at.shift)
-          const color = STATUS_COLOR[task.status]
+          // « à faire » : gris plus foncé qu'ailleurs, pour ne pas se fondre dans les murs
+          const color = task.status === 'todo' ? '#44403c' : STATUS_COLOR[task.status]
           const sphereMaterial = new THREE.MeshBasicMaterial({ color })
           const sphere = new THREE.Mesh(pinSphere, sphereMaterial)
           sphere.position.set(pos.x, pos.y, pos.z)
@@ -357,13 +393,20 @@ export function View3D({
           const halo = new THREE.Mesh(pinSphere, haloMaterial)
           halo.position.copy(sphere.position)
           halo.renderOrder = 4
+          // liseré blanc : la bille reste visible sur les murs gris
+          const rimMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false })
+          const rim = new THREE.Mesh(pinSphere, rimMaterial)
+          rim.position.copy(sphere.position)
+          rim.renderOrder = 4
+          rim.visible = pinsShown(level)
           const lineMaterial = new THREE.LineBasicMaterial({ color })
           const line = new THREE.Line(lineGeometry, lineMaterial)
           line.visible = pinsShown(level)
           scene.add(sphere)
           scene.add(halo)
+          scene.add(rim)
           scene.add(line)
-          pinItems.push({ task, level, sphere, halo, line, lineGeometry, materials: [sphereMaterial, haloMaterial, lineMaterial] })
+          pinItems.push({ task, level, sphere, halo, rim, line, lineGeometry, materials: [sphereMaterial, haloMaterial, rimMaterial, lineMaterial] })
         }
         updateProjection()
         requestRender()
@@ -419,9 +462,11 @@ export function View3D({
           }
           for (const mesh of parts3d.meshes) mesh.castShadow = !ghost
           for (const sprite of parts3d.sprites) sprite.visible = labelsVisible && !ghost
+          for (const sprite of parts3d.roomSprites) sprite.visible = roomNamesVisible && !ghost
         }
         for (const item of pinItems) {
           item.sphere.visible = pinsShown(item.level)
+          item.rim.visible = pinsShown(item.level)
           item.line.visible = pinsShown(item.level)
           item.halo.visible = pinsShown(item.level) && item.task.id === selectedPin
         }
@@ -458,8 +503,10 @@ export function View3D({
         for (const item of pinItems) {
           // bille de taille constante à l'écran ; l'épingle choisie est plus grosse, avec un halo doré
           const chosen = item.task.id === selectedPin
-          item.sphere.scale.setScalar(halfHeight * (chosen ? 0.045 : 0.03))
-          item.halo.scale.setScalar(halfHeight * 0.068)
+          const radius = halfHeight * (chosen ? 0.06 : 0.042)
+          item.sphere.scale.setScalar(radius)
+          item.rim.scale.setScalar(radius * 1.3)
+          item.halo.scale.setScalar(halfHeight * 0.09)
           item.halo.visible = chosen && pinsShown(item.level)
         }
       }
@@ -504,11 +551,13 @@ export function View3D({
         shownLevel = openIndex
         pinsVisible = false
         labelsVisible = false
+        roomNamesVisible = false
         selectedRef.current = undefined
         applyLevels()
         updateProjection()
         renderNow()
         saveThumb(plan.id, renderer.domElement)
+        roomNamesVisible = true
         ;({ yaw, zoom, target, shownLevel, pinsVisible, labelsVisible } = saved)
         selectedRef.current = saved.selected
         applyLevels()
@@ -691,11 +740,13 @@ export function View3D({
   return (
     <>
       <div className="viewer-bar">
-        <button className="btn" onClick={onClose}>← Retour</button>
+        <button className="quiet-btn" onClick={onClose}>
+          <Icon name="back" /> Retour
+        </button>
         <strong className="viewer-title">{plan.name}</strong>
         {webgl && hasWalls && (
-          <button className={'btn' + (legendOpen ? ' primary' : '')} onClick={() => setLegendOpen(!legendOpen)}>
-            Légende
+          <button className={'quiet-btn' + (legendOpen ? ' on' : '')} aria-pressed={legendOpen} onClick={() => setLegendOpen(!legendOpen)}>
+            <Icon name="layers" /> Légende
           </button>
         )}
       </div>
@@ -733,6 +784,7 @@ export function View3D({
           {stack.length > 1 && (
             <div className="editor-tools">
               <div className="chips widths">
+                <span className="chips-label">Étage</span>
                 {stack.map((l, i) => (
                   <button key={l.plan.id} className={'chip' + (shown === i ? ' active' : '')} onClick={() => setShown(i)}>
                     {l.plan.name}
@@ -745,6 +797,7 @@ export function View3D({
           {model.rooms.length > 0 && (shown === 'tout' || shown === openIndex) && (
             <div className="editor-tools">
               <div className="chips widths">
+                <span className="chips-label">Pièce</span>
                 <button className={'chip' + (!selectedRoom ? ' active' : '')} onClick={() => setSelectedId(undefined)}>Toutes</button>
                 {model.rooms.map((r) => (
                   <button key={r.id} className={'chip' + (r.id === selectedId ? ' active' : '')} onClick={() => setSelectedId(r.id)}>
@@ -754,15 +807,28 @@ export function View3D({
               </div>
             </div>
           )}
-          <div ref={area} className="view3d-area" />
-          {!sheetOpen && <p className="viewer-hint">1 doigt : tourner · 2 doigts : déplacer · pincer : zoom</p>}
-          {!sheetOpen && (
-          <div className="viewer-bar view3d-bar">
-            <button className="btn" onClick={() => controls.current?.turn(-TURN_STEP)}>◀ Tourner</button>
-            <button className="btn" onClick={() => controls.current?.reset()}>Recentrer</button>
-            <button className="btn" onClick={() => controls.current?.turn(TURN_STEP)}>Tourner ▶</button>
+          <div className="view3d-stage">
+            <div ref={area} className="view3d-area" />
+            {!sheetOpen && (
+              <>
+                <p className="stage-hint">
+                  <span className="hint-touch">1 doigt : tourner · 2 doigts : déplacer · pincer : zoom</span>
+                  <span className="hint-mouse">Glisser : tourner · molette : zoom</span>
+                </p>
+                <div className="stage-controls">
+                  <button className="round-btn" onClick={() => controls.current?.turn(-TURN_STEP)} aria-label="Tourner à gauche" title="Tourner à gauche">
+                    <Icon name="turnLeft" />
+                  </button>
+                  <button className="round-btn" onClick={() => controls.current?.reset()} aria-label="Recentrer la vue" title="Recentrer la vue">
+                    <Icon name="target" />
+                  </button>
+                  <button className="round-btn" onClick={() => controls.current?.turn(TURN_STEP)} aria-label="Tourner à droite" title="Tourner à droite">
+                    <Icon name="turnRight" />
+                  </button>
+                </div>
+              </>
+            )}
           </div>
-          )}
         </>
       )}
     </>

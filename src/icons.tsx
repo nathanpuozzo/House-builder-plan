@@ -16,6 +16,50 @@ const PATHS = {
       <path d="M20 20v-4h-4" />
     </>
   ),
+  cube: (
+    <>
+      <path d="M12 3 4 7.5v9L12 21l8-4.5v-9z" />
+      <path d="M4 7.5 12 12l8-4.5M12 12v9" />
+    </>
+  ),
+  map: (
+    <>
+      <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z" />
+      <path d="M9 4v14M15 6v14" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="M4 20l1-4L16 5l3 3L8 19z" />
+      <path d="M14 7l3 3" />
+    </>
+  ),
+  layers: (
+    <>
+      <path d="M12 3 3 8l9 5 9-5z" />
+      <path d="M3 13l9 5 9-5" />
+    </>
+  ),
+  back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />,
+  turnLeft: (
+    <>
+      <path d="M4 12a8 8 0 1 0 3-6.2L4 8" />
+      <path d="M4 3v5h5" />
+    </>
+  ),
+  turnRight: (
+    <>
+      <path d="M20 12a8 8 0 1 1-3-6.2L20 8" />
+      <path d="M20 3v5h-5" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+    </>
+  ),
   warning: (
     <>
       <path d="M12 3 2 20h20z" />
