@@ -1,4 +1,4 @@
-# Petits travaux
+# Atelier Maison
 
 Application web pour suivre ses petits travaux (maison et jardin) depuis son GSM, pendant le chantier.
 Elle s'installe comme une vraie app (PWA), marche **sans internet** et garde tout **sur le téléphone**.

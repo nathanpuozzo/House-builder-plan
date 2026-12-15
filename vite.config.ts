@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'prompt', // la mise à jour attend l'accord de l'utilisateur
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Petits travaux',
-        short_name: 'Travaux',
+        name: 'Atelier Maison',
+        short_name: 'Atelier',
         description: 'Plans, tâches et photos pour mes petits travaux',
         lang: 'fr',
         start_url: './',

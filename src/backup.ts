@@ -106,7 +106,7 @@ export async function importBackup(file: Blob): Promise<ImportSummary> {
   return { plans: plans.length, tasks: data.tasks.length, photos: photos.length }
 }
 
-/** Nom du fichier : petits-travaux-2026-12-05.json */
+/** Nom du fichier : atelier-maison-2026-12-05.json */
 export function backupFileName(date = new Date()): string {
-  return `petits-travaux-${date.toISOString().slice(0, 10)}.json`
+  return `atelier-maison-${date.toISOString().slice(0, 10)}.json`
 }

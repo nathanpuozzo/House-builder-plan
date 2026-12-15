@@ -180,7 +180,7 @@ export default function App() {
         <header className="home-head">
           <span className="brand">
             <BrandMark />
-            <h1>Petits travaux</h1>
+            <h1>Atelier Maison</h1>
           </span>
           <button className="quiet-btn" onClick={() => setShowBackup(true)} aria-label="Sauvegarde">
             <Icon name="save" />

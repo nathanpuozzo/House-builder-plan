@@ -10,7 +10,7 @@ web
 Un seul utilisateur : le propriétaire d'une maison en travaux, débutant en bricolage et en informatique, qui parle français. Il construit ses plans et la maquette 3D de la maison tranquillement à la table, sur PC. Sur le chantier, avec son GSM, il ne fait que consulter et mettre à jour les épingles (tâches) posées sur le plan : l'écran est trop petit pour construire.
 
 ## Product Purpose
-« Petits travaux » est une appli installable (PWA) pour suivre les petits travaux de la maison et du jardin : un plan de la maison, des épingles de tâches avec étapes et photos, une maquette 3D isométrique générée ou dessinée à partir du plan, et des guides IA. Les données restent sur l'appareil. Réussite : pratique d'abord (retrouver et mettre à jour une tâche en quelques touches), agréable ensuite (plaisir de l'ouvrir, aperçu fidèle de la maison).
+« Atelier Maison » (ancien nom : Petits travaux) est une appli installable (PWA) pour suivre les travaux de la maison et du jardin : un plan de la maison, des épingles de tâches avec étapes et photos, une maquette 3D isométrique générée ou dessinée à partir du plan, et des guides IA. Les données restent sur l'appareil. Réussite : pratique d'abord (retrouver et mettre à jour une tâche en quelques touches), agréable ensuite (plaisir de l'ouvrir, aperçu fidèle de la maison).
 
 ## Positioning
 Pas un outil de chantier générique : un carnet de bord posé directement sur le plan et la 3D de sa propre maison, sans compte ni serveur, avec une IA qui aide à passer du plan à la maquette et à préparer chaque tâche.
@@ -29,7 +29,7 @@ Pas un outil de chantier générique : un carnet de bord posé directement sur l
 - Idées futures non décidées : calques électriques, aide sur photo, projection du résultat par génération d'image (Gemini).
 
 ## Brand Commitments
-Nom « Petits travaux ». Palette orange sur fond clair déjà en place, vue 3D isométrique douce (intérieur clair). À préserver tant que non remis en cause.
+Nom « Atelier Maison ». Logo : petite maison moderne isométrique (bois, blanc, toit bleu nuit). Palette orange sur fond clair, vue 3D isométrique douce (intérieur clair). À préserver tant que non remis en cause.
 
 ## Evidence on Hand
 Le vrai plan de la maison de l'utilisateur et ses épingles servent de données de test. Pas de témoignages ni de chiffres externes : n'en pas inventer.
