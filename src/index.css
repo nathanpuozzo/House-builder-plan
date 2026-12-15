@@ -2216,3 +2216,16 @@ body {
   .guide-page .viewer-bar .viewer-title { order: 0; flex: 1; font-size: 22px; }
   .guide-page .viewer-bar .quiet-btn { padding: 8px 14px; gap: 8px; }
 }
+
+/* ==== Visionneuse de photo : barre sombre, zoom flottant, navigation ==== */
+.photo-full .photo-bar { background: #1c1917; border-bottom: 1px solid #292524; }
+.photo-full .photo-bar .quiet-btn { background: #292524; border-color: #44403c; color: #f5f5f4; }
+.photo-full .photo-bar .quiet-btn.danger { color: #fca5a5; }
+.photo-count { flex: 1; text-align: center; color: #f5f5f4; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 18px; }
+.photo-stage { position: relative; flex: 1; min-height: 0; display: flex; }
+.photo-stage .viewer-area { flex: 1; }
+.photo-nav { position: absolute; top: calc(50% - 26px); background: rgba(28, 25, 23, 0.72); border-color: #57534e; color: #f5f5f4; }
+.photo-nav.prev { left: 10px; }
+.photo-nav.next { right: 10px; }
+.photo-info { margin: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: #1c1917; color: #d6d3d1; font-size: 14px; text-align: center; }
+.photo-full .zoom-float .round-btn { background: rgba(28, 25, 23, 0.72); border-color: #57534e; color: #f5f5f4; }

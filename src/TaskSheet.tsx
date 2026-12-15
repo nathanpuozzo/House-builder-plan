@@ -157,7 +157,7 @@ export function TaskSheet({
   }, [existing])
 
   const photos: PhotoRow[] = existing
-    ? storedPhotos.map((p) => ({ key: p.id, image: p.image, thumb: p.thumb }))
+    ? storedPhotos.map((p) => ({ key: p.id, image: p.image, thumb: p.thumb, createdAt: p.createdAt }))
     : localPhotos
 
   async function addPhotos(files: File[]) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { zoomAt } from './zoom'
 import { useBlobUrl } from './useBlobUrl'
 import { useBackButton } from './backButton'
 import { confirmDialog } from './confirmDialog'
@@ -11,6 +12,8 @@ export interface PhotoRow {
   key: number
   image: Blob
   thumb: Blob
+  /** Date de la prise (absente tant que la photo n'est pas enregistrée) */
+  createdAt?: number
 }
 
 function Thumb({ photo, onOpen }: { photo: PhotoRow; onOpen: () => void }) {
@@ -22,8 +25,21 @@ function Thumb({ photo, onOpen }: { photo: PhotoRow; onOpen: () => void }) {
   )
 }
 
-function FullPhoto({ photo, onClose, onDelete }: { photo: PhotoRow; onClose: () => void; onDelete: () => void }) {
+/** Distance minimale (px) d'un glissement horizontal pour passer à la photo voisine. */
+const SWIPE_PX = 70
+const DOUBLE_TAP_MS = 320
+
+function FullPhoto({
+  photos, index, onIndex, onClose, onDelete,
+}: {
+  photos: PhotoRow[]
+  index: number
+  onIndex: (i: number) => void
+  onClose: () => void
+  onDelete: () => void
+}) {
   useBackButton(onClose)
+  const photo = photos[index]
   const url = useBlobUrl(photo.image)
 
   // Dimensions de la photo, pour que le zoom connaisse sa forme
@@ -39,32 +55,112 @@ function FullPhoto({ photo, onClose, onDelete }: { photo: PhotoRow; onClose: () 
     }
   }, [photo.image])
 
-  const { box, view, w, h, zoomBy, recenter, handlers } = useZoomPan(dims?.w ?? 0, dims?.h ?? 0)
+  const lastTap = useRef({ t: 0, x: 0, y: 0 })
+  const swipe = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
+  const onTapRef = useRef<(pos: { x: number; y: number }) => void>(() => {})
+  const { box, view, w, h, apply, zoomBy, recenter, handlers } = useZoomPan(dims?.w ?? 0, dims?.h ?? 0, (pos) =>
+    onTapRef.current(pos),
+  )
+  useEffect(() => {
+    // double toucher : zoom x2,5 à l'endroit touché, ou retour à la photo entière
+    onTapRef.current = (pos) => {
+      const now = Date.now()
+      const prev = lastTap.current
+      if (now - prev.t < DOUBLE_TAP_MS && Math.hypot(pos.x - prev.x, pos.y - prev.y) < 30) {
+        lastTap.current = { t: 0, x: 0, y: 0 }
+        if (view.k > 1.05) recenter()
+        else apply(zoomAt(view, 2.5, pos.x, pos.y))
+      } else {
+        lastTap.current = { t: now, x: pos.x, y: pos.y }
+      }
+    }
+  })
+
+  const total = photos.length
+  const go = (step: number) => {
+    const next = index + step
+    if (next >= 0 && next < total) onIndex(next)
+  }
+  // la photo suivante s'affiche entière
+  useEffect(() => {
+    recenter()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement quand on change de photo
+  }, [photo.key])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') go(-1)
+      if (e.key === 'ArrowRight') go(1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  // glisser d'un côté (photo entière) : passer à la photo voisine
+  const zoomHandlers = {
+    ...handlers,
+    onPointerDown: (e: React.PointerEvent) => {
+      swipe.current = view.k <= 1.05 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined
+      handlers.onPointerDown(e)
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const s = swipe.current
+      swipe.current = undefined
+      if (s && s.id === e.pointerId && e.type === 'pointerup' && view.k <= 1.05) {
+        const dx = e.clientX - s.x
+        if (Math.abs(dx) > SWIPE_PX && Math.abs(e.clientY - s.y) < Math.abs(dx) / 2) go(dx < 0 ? 1 : -1)
+      }
+      handlers.onPointerUp(e)
+    },
+  }
+  zoomHandlers.onPointerCancel = zoomHandlers.onPointerUp
+
+  const date = photo.createdAt
+    ? new Date(photo.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+    : undefined
 
   return (
-    <div className="fullscreen">
-      <div className="viewer-bar">
+    <div className="fullscreen photo-full">
+      <div className="viewer-bar photo-bar">
         <button className="quiet-btn" onClick={onClose}>
           <Icon name="back" /> Retour
         </button>
+        <strong className="photo-count">{index + 1} sur {total}</strong>
         <button
           className="quiet-btn danger"
+          aria-label="Supprimer cette photo"
           onClick={async () => (await confirmDialog('Supprimer cette photo ?')) && onDelete()}
         >
-          <Icon name="trash" /> Supprimer
+          <Icon name="trash" />
         </button>
       </div>
-      <div ref={box} className="viewer-area" {...handlers}>
-        {url && w > 0 && (
-          <div
-            className="viewer-plan"
-            style={{ width: w, height: h, transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}
-          >
-            <img src={url} alt="Photo du chantier" draggable={false} />
-          </div>
+      <div className="photo-stage">
+        <div ref={box} className="viewer-area" {...zoomHandlers}>
+          {url && w > 0 && (
+            <div
+              className="viewer-plan"
+              style={{ width: w, height: h, transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}
+            >
+              <img src={url} alt="Photo du chantier" draggable={false} />
+            </div>
+          )}
+        </div>
+        <ZoomBar floating zoomBy={zoomBy} recenter={recenter} />
+        {index > 0 && (
+          <button className="round-btn photo-nav prev" onClick={() => go(-1)} aria-label="Photo précédente">
+            <Icon name="chevronLeft" />
+          </button>
+        )}
+        {index < total - 1 && (
+          <button className="round-btn photo-nav next" onClick={() => go(1)} aria-label="Photo suivante">
+            <Icon name="chevronRight" />
+          </button>
         )}
       </div>
-      <ZoomBar zoomBy={zoomBy} recenter={recenter} />
+      <p className="photo-info">
+        {date ? `Prise le ${date}` : 'Nouvelle photo'} ·{' '}
+        <span className="hint-touch">pincez ou touchez deux fois pour zoomer{total > 1 ? ', glissez pour changer' : ''}</span>
+        <span className="hint-mouse">molette ou double clic pour zoomer{total > 1 ? ', flèches pour changer' : ''}</span>
+      </p>
     </div>
   )
 }
@@ -83,7 +179,8 @@ export function PhotoSection({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const open = photos.find((p) => p.key === openKey)
+  const openIndex = photos.findIndex((p) => p.key === openKey)
+  const open = photos[openIndex]
 
   async function handle(e: React.ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])]
@@ -124,7 +221,9 @@ export function PhotoSection({
       <input ref={gallery} type="file" accept="image/*" multiple hidden onChange={handle} />
       {open && (
         <FullPhoto
-          photo={open}
+          photos={photos}
+          index={openIndex}
+          onIndex={(i) => setOpenKey(photos[i].key)}
           onClose={() => setOpenKey(undefined)}
           onDelete={() => {
             onRemove(open.key)

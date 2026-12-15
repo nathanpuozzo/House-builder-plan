@@ -153,6 +153,8 @@ const PATHS = {
       <path d="M10 9.5v5l4.5-2.5z" />
     </>
   ),
+  chevronLeft: <path d="M15 6l-6 6 6 6" />,
+  chevronRight: <path d="M9 6l6 6-6 6" />,
   wrench: <path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-8 8-3.5-3.5 8-8zM3 21l5-5" />,
 } as const
 
